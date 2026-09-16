@@ -34,12 +34,18 @@ def round_timestamp(
     if ensure_timezone is True.
 
     :param dt_value: Datetime object to be rounded
-    :param interval: Interval in seconds to be rounded to
+    :param interval: Interval in seconds to be rounded to. Must be positive.
     :param method: Method to use for rounding. Options are 'ceil', 'floor', or 'nearest'.
                    Default is 'ceil'.
     :param ensure_tz: Boolean value to ensure or not timezone info in datetime
     :return: Rounded datetime object
+    :raises ValueError: If interval is not positive.
     """
+    # A zero interval would divide by zero below. A negative one would silently invert
+    # 'ceil' and 'floor' instead of failing.
+    if interval <= 0:
+        raise ValueError(f"Invalid interval: {interval}. The rounding interval must be positive.")
+
     if ensure_tz:
         dt_value = ensure_timezone(dt_value)
     timezone_store = dt_value.tzinfo

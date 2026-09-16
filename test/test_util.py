@@ -222,6 +222,16 @@ def test_round_timestamp_with_timezone(datetime_str, interval, timezone, expecte
     assert result == dt_expected
 
 
+@pytest.mark.parametrize("interval", [0, 0.0, -1, -3600])
+@pytest.mark.parametrize("method", ["ceil", "floor", "nearest"])
+def test_round_timestamp_rejects_non_positive_interval(interval, method):
+    """A zero interval used to raise ZeroDivisionError, a negative one silently inverted ceil/floor."""
+    dt = datetime(2016, 1, 1, 2, 2, 2, tzinfo=UTC)
+
+    with pytest.raises(ValueError, match="rounding interval must be positive"):
+        round_timestamp(dt, interval, method=method)
+
+
 def test_dict_search():
     assert dict_search({"key": "value"}, "value") == "key"
 
