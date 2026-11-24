@@ -109,6 +109,14 @@ linkcheck-docs:
   retry:
     max: 2
     when: script_failure
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/'
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - changes:
+        - docs/**/*
+        - README.rst
+        - .readthedocs.yml
 
 
 # Base test job.

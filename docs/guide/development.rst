@@ -180,7 +180,7 @@ Or if you have the virtual environment already activated:
 Running tests in parallel
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The test suite is configured to support parallel execution using `pytest-xdist <https://pytest-xdist.readthedocs.io/>`_.
+The test suite is configured to support parallel execution using `pytest-xdist <https://pytest-xdist.readthedocs.io/en/stable/>`_.
 This significantly reduces test duration by distributing tests across multiple CPU cores.
 
 To run tests in parallel:
@@ -214,7 +214,7 @@ For more information, see the `pytest-xdist documentation <https://pytest-xdist.
 Measuring test coverage
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-To measure code coverage, use `pytest-cov <https://pytest-cov.readthedocs.io/>`_.
+To measure code coverage, use `pytest-cov <https://pytest-cov.readthedocs.io/en/latest/>`_.
 The project has coverage configured in ``pyproject.toml``, so you can simply run:
 
 .. code-block:: console
@@ -269,8 +269,7 @@ the ``--record-mode`` CLI flag passed to pytest:
 
 The default record mode is ``none``, enforced in CI to guarantee VCR marked tests never make real network requests.
 
-You can find more detailed information in the `original MR <https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/76>`_
-and in the `README <https://github.com/kiwicom/pytest-recording>`_ of pytest-recording as well as the
+You can find more detailed information in the `README <https://github.com/kiwicom/pytest-recording>`_ of pytest-recording as well as the
 `official VRC documentation <https://vcrpy.readthedocs.io/en/latest/usage.html#record-modes>`_.
 
 Editing this documentation
