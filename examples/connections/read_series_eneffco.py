@@ -16,7 +16,7 @@ def main() -> None:
 def read_series() -> pd.DataFrame:
     # --main--
     # Create the connection object
-    # API Token must be provided by a .env file
+    # Authenticate using the credentials enabled for API access on your EnEffCo server.
     connection = EneffcoConnection.from_ids(
         ["CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"],
         url="https://someurl.com/",

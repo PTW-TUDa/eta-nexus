@@ -6,7 +6,7 @@ Secret Management
 ETA Nexus supports loading environment variables from a `.env` file for convenience
 when working in local development or with experiments.
 
-This is especially useful when storing sensitive information like API tokens for services such as Entso-e, ForecastSolar, or EnEffco.
+This is especially useful when storing sensitive information like API tokens for services such as Entso-e or ForecastSolar.
 
 How Environment Variables Are Loaded
 -------------------------------------
@@ -36,7 +36,6 @@ Example `.env` file:
 
 .. code-block::
 
-    ENEFFCO_API_TOKEN=your_api_token
     FORECAST_SOLAR_API_TOKEN=your_api_token
     ENTSOE_API_TOKEN=your_api_token
 

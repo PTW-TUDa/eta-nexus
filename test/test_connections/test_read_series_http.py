@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import pytest
 from requests.exceptions import HTTPError
 
 from eta_nexus.connections import (
@@ -41,6 +42,7 @@ def test_forecastsolar_http_error_handled(caplog):
     assert "401 Client Error" in caplog.text
 
 
+@pytest.mark.live
 def test_entsoe_http_error_handled(monkeypatch, caplog):
     monkeypatch.setenv("ENTSOE_API_TOKEN", "A1B2C3D4E5F6G7H8")
 
@@ -66,7 +68,7 @@ def test_entsoe_http_error_handled(monkeypatch, caplog):
 
 
 def test_eneffco_json_error_handled(monkeypatch, caplog):
-    monkeypatch.setenv("ENEFFCO_API_TOKEN", "A1B2C3D4E5F6G7H8")
+    monkeypatch.delenv("ENEFFCO_API_TOKEN", raising=False)
 
     conn = EneffcoConnection.from_ids(
         ["CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"],
@@ -77,6 +79,10 @@ def test_eneffco_json_error_handled(monkeypatch, caplog):
 
     from_time = datetime(2024, 5, 1)
     to_time = datetime(2024, 5, 2)
+    response = MagicMock()
+    response.status_code = 200
+    response.json.side_effect = ValueError("Invalid JSON")
+    monkeypatch.setattr(conn.session, "request", MagicMock(return_value=response))
 
     with caplog.at_level("ERROR"):
         result = conn.read_series(from_time, to_time)
@@ -86,7 +92,7 @@ def test_eneffco_json_error_handled(monkeypatch, caplog):
 
 
 def test_eneffco_http_error_handled(monkeypatch, caplog):
-    monkeypatch.setenv("ENEFFCO_API_TOKEN", "A1B2C3D4E5F6G7H8")
+    monkeypatch.delenv("ENEFFCO_API_TOKEN", raising=False)
 
     conn = EneffcoConnection.from_ids(
         ["CH1.Elek_U.L1-N"],

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from logging import getLogger
 from typing import TYPE_CHECKING
@@ -23,7 +24,7 @@ from eta_nexus.nodes import EneffcoNode
 from eta_nexus.subscription_handlers import SubscriptionHandler
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Sequence
     from typing import Any
 
     from eta_nexus.subscription_handlers import SubscriptionHandler
@@ -72,8 +73,6 @@ class EneffcoConnection(
             raise ValueError("Username must be provided for the Eneffco connection.")
         if self.pwd is None:
             raise ValueError("Password must be provided for the Eneffco connection.")
-        if self._api_token is None:
-            raise ValueError("ENEFFCO_API_TOKEN environment variable is not set.")
         self._node_ids: pd.DataFrame | None = None
         self._node_ids_raw: pd.DataFrame | None = None
 
@@ -106,7 +105,7 @@ class EneffcoConnection(
         :param pwd: Password to use.
         :return: EneffcoConnection object.
         """
-        return super()._from_node(node, usr=usr, pwd=pwd)
+        return super()._from_node(node, usr=usr, pwd=pwd, **kwargs)
 
     @classmethod
     def from_ids(cls, ids: Sequence[str], url: str, usr: str, pwd: str) -> EneffcoConnection:
@@ -134,12 +133,13 @@ class EneffcoConnection(
 
     def write(
         self,
-        values: Mapping[EneffcoNode, Primitive] | pd.Series[datetime, Primitive],
+        values: Mapping[EneffcoNode, Primitive | Mapping[datetime, Primitive] | pd.Series],
         time_interval: timedelta | None = None,
     ) -> None:
         """Writes some values to the Eneffco Database.
 
-        :param values: Dictionary of nodes and data to write {node: value}.
+        :param values: Mapping of nodes to scalar values or datetime-indexed dictionaries/Series.
+                      Scalars are written at the current UTC time.
         :param time_interval: Interval between datapoints (i.e. between "From" and "To" in Eneffco Upload) (default 1s).
         """
         nodes = self._validate_nodes(list(values.keys()))
@@ -147,18 +147,20 @@ class EneffcoConnection(
         if time_interval is None:
             time_interval = timedelta(seconds=1)
 
+        timestamp = datetime.now(UTC)
         for node in nodes:
+            value = values[node]
+            data = value if isinstance(value, (Mapping, pd.Series)) else {timestamp: value}
             request_url = f"{self.url}/rawdatapoint/{self.id_from_code(node.eneffco_code, raw_datapoint=True)}/value"
             response = self._raw_request(
                 "POST",
                 request_url,
-                data=self._prepare_raw_data(values[node], time_interval),
+                data=self._prepare_raw_data(data, time_interval),
                 headers={
                     "Content-Type": "application/json",
                     "cache-control": "no-cache",
-                    "Postman-Token": self._api_token,
                 },
-                params={"comment": ""},
+                params={"comment": "eta-nexus"},
             )
             self.logger.info(response.text if response else "No response.")
 
@@ -172,17 +174,18 @@ class EneffcoConnection(
 
         :return upload_data: String from dictionary in the format for the upload to Eneffco.
         """
-        if isinstance(data, (dict, pd.Series)):
+        if isinstance(data, (Mapping, pd.Series)):
             upload_data: dict[str, list[Any]] = {"Values": []}
             for time, val in data.items():
+                numeric_value = float(val)
                 # Only write values if they are not nan
-                if not np.isnan(val):
+                if not np.isnan(numeric_value):
                     aware_time = self._assert_tz_awareness(time).astimezone(UTC)
                     upload_data["Values"].append(
                         {
-                            "Value": float(val),
-                            "From": aware_time.strftime("%Y-%m-%d %H:%M:%SZ"),
-                            "To": (aware_time + time_interval).strftime("%Y-%m-%d %H:%M:%SZ"),
+                            "Value": numeric_value,
+                            "From": aware_time.isoformat().replace("+00:00", "Z"),
+                            "To": (aware_time + time_interval).isoformat().replace("+00:00", "Z"),
                         }
                     )
 
@@ -257,7 +260,10 @@ class EneffcoConnection(
         :param kwargs: Other parameters (ignored by this connection).
         :return: Pandas DataFrame containing the data read from the connection.
         """
-        return self._get_data(from_time, to_time, nodes, interval, **kwargs)
+        result = self._get_data(from_time, to_time, nodes, interval, **kwargs)
+        if result.empty:
+            result.index = pd.DatetimeIndex([], tz=UTC, name="Time (with timezone)")
+        return result
 
     def _parse_response(self, json_data: dict[Any, Any]) -> tuple[pd.DatetimeIndex, pd.Generator[Any, None, None]]:
         """Parse the response from the Eneffco API into a DataFrame.
@@ -268,7 +274,7 @@ class EneffcoConnection(
         timestamps = pd.to_datetime(
             [r["From"] for r in json_data],
             utc=True,
-            format="%Y-%m-%dT%H:%M:%SZ",
+            format="ISO8601",
         )
         values = (r["Value"] for r in json_data)
 
@@ -289,7 +295,9 @@ class EneffcoConnection(
             f"timeInterval={int(interval.total_seconds())!s}&"
             "includeNanValues=True"
         )
-        return super()._read_node(node, request_url)
+        result = super()._read_node(node, request_url)
+        result.index = result.index.tz_localize(UTC) if result.index.tz is None else result.index.tz_convert(UTC)
+        return result
 
     def subscribe_series(
         self,
@@ -346,14 +354,20 @@ class EneffcoConnection(
     def close_sub(self) -> None:
         """Close an open subscription."""
         self._subscription_open = False
-
+        if self._sub is not None:
+            self._sub.cancel()
+            self._sub = None
         if self.exc:
             raise self.exc
 
+    def close(self) -> None:
+        """Stop EnEffCo subscriptions and release this connector's HTTP session."""
         try:
-            self._sub.cancel()  # type: ignore[union-attr]
-        except Exception:
-            self.logger.exception("Error while closing EnEffCo subscription.")
+            self.close_sub()
+        finally:
+            if hasattr(self, "_cached_session"):
+                self._cached_session.close()
+                del self._cached_session
 
     async def _subscription_loop(
         self,
