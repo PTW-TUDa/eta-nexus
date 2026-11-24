@@ -1,6 +1,7 @@
 import asyncio
-import os
+from ast import literal_eval
 from datetime import datetime, timedelta
+from unittest.mock import Mock
 
 import pandas as pd
 import pytest
@@ -10,12 +11,31 @@ from dateutil import tz
 from eta_nexus.connections import EneffcoConnection
 from eta_nexus.nodes import Node
 from eta_nexus.subscription_handlers import DFSubscriptionHandler
-from test.utilities.requests.eneffco_request import request
+from test.utilities.vcr.eneffco import BASE_URL, FROM_TIME, POINT_CODES, TO_TIME, normalize_request
+
+pytestmark = [pytest.mark.vcr("reads.yaml"), pytest.mark.block_network]
+START = datetime.fromisoformat(FROM_TIME)
+END = datetime.fromisoformat(TO_TIME)
 
 # Results used for local tests
 sample_series = pd.Series(
     data=[1, 2, 3], index=pd.DatetimeIndex(["2020-11-05 10:00:00", "2020-11-05 10:00:01.1", "2020-11-05 10:15:01.7"])
 )
+
+
+@pytest.fixture
+def config_eneffco():
+    return {"user": "dummy-user", "pw": "dummy-password", "url": BASE_URL}
+
+
+@pytest.fixture
+def vcr_config():
+    return {
+        "match_on": ["method", "uri"],
+        "allow_playback_repeats": True,
+        "filter_headers": ["authorization", "cookie"],
+        "before_record_request": normalize_request,
+    }
 
 
 @pytest.fixture
@@ -25,10 +45,10 @@ def eneffco_nodes(config_eneffco):
             "CH1.Elek_U.L1-N",
             config_eneffco["url"],
             "eneffco",
-            eneffco_code="CH1.Elek_U.L1-N",
+            eneffco_code=POINT_CODES[0],
         ),
-        "node2": Node("Pu3.425.ThHy_Q", config_eneffco["url"], "eneffco", eneffco_code="Pu3.425.ThHy_Q"),
-        "node_write": Node("RM.Elek_P.Progn", config_eneffco["url"], "eneffco", eneffco_code="RM.Elek_P.Progn"),
+        "node2": Node("Pu3.425.ThHy_Q", config_eneffco["url"], "eneffco", eneffco_code=POINT_CODES[1]),
+        "node_write": Node("RM.Elek_P.Progn", config_eneffco["url"], "eneffco", eneffco_code=POINT_CODES[0]),
     }
 
 
@@ -38,30 +58,45 @@ async def stop_execution(sleep_time):
 
 
 @pytest.fixture(autouse=True)
-def _local_requests(monkeypatch):
-    monkeypatch.setattr(requests_cache.CachedSession, "request", request)
-    os.environ["ENEFFCO_API_TOKEN"] = ""
+def connection(monkeypatch):
+    monkeypatch.setattr(
+        EneffcoConnection, "_initialize_session", lambda self: requests_cache.CachedSession(backend="memory")
+    )
+    monkeypatch.delenv("ENEFFCO_API_TOKEN", raising=False)
 
 
-def test_eneffco_read(config_eneffco, eneffco_nodes):
+@pytest.fixture
+def fixed_time(monkeypatch):
+    monkeypatch.setattr(
+        "eta_nexus.connections.eneffco_connection.datetime",
+        Mock(now=Mock(return_value=END.astimezone(tz.tzlocal()).replace(tzinfo=None))),
+    )
+
+
+def test_eneffco_read(config_eneffco, eneffco_nodes, fixed_time):
     """Test eneffco read function"""
     # Test reading a single node
     server = EneffcoConnection(eneffco_nodes["node"].url, config_eneffco["user"], config_eneffco["pw"])
-    # The interval is arbitrary here. range int[1,10]
     res = server.read_series(
-        datetime.now() - timedelta(seconds=10),
-        datetime.now(),
+        START,
+        END,
         [eneffco_nodes["node"], eneffco_nodes["node2"]],
-        timedelta(seconds=1),
+        timedelta(seconds=60),
     )
 
     assert isinstance(res, pd.DataFrame)
     assert set(res.columns) == {"CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"}
+    assert str(res.index.tz) == "UTC"
+    assert not res.empty
 
     res2 = server.read({eneffco_nodes["node"], eneffco_nodes["node2"]})
     assert isinstance(res2, pd.DataFrame)
-    assert set(res2.columns) == {"CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"}
-    assert len(res2.index) == 10
+    # Only the second point has a measurement in this recorded one-second window.
+    assert set(res2.columns) == {"Pu3.425.ThHy_Q"}
+    assert len(res2.index) == 1
+    assert str(res2.index.tz) == "UTC"
+    assert res2.index.min() >= END - timedelta(seconds=1)
+    assert res2.index.max() < END
 
 
 def test_eneffco_read_info(config_eneffco, eneffco_nodes):
@@ -78,7 +113,8 @@ def test_eneffco_read_info(config_eneffco, eneffco_nodes):
     assert len(res) > 0
 
 
-def test_eneffco_write(config_eneffco, eneffco_nodes):
+@pytest.mark.parametrize("values", [12.5, sample_series, sample_series.to_dict()], ids=["scalar", "series", "dict"])
+def test_eneffco_write(config_eneffco, eneffco_nodes, monkeypatch, values):
     """Test writing a single node"""
     server = EneffcoConnection(
         eneffco_nodes["node_write"].url,
@@ -86,7 +122,20 @@ def test_eneffco_write(config_eneffco, eneffco_nodes):
         config_eneffco["pw"],
     )
 
-    server.write({eneffco_nodes["node"]: sample_series})
+    server.id_from_code(eneffco_nodes["node"].eneffco_code, raw_datapoint=True)
+    request = Mock()
+    monkeypatch.setattr(server.session, "request", request)
+    server.write({eneffco_nodes["node"]: values})
+
+    assert request.call_args.args[0] == "POST"
+    auth = request.call_args.kwargs["auth"]
+    assert (auth.username, auth.password) == (config_eneffco["user"], config_eneffco["pw"])
+    assert "Postman-Token" not in request.call_args.kwargs["headers"]
+    assert request.call_args.kwargs["params"]["comment"]
+    samples = literal_eval(request.call_args.kwargs["data"])["Values"]
+    assert [sample["Value"] for sample in samples] == ([12.5] if isinstance(values, float) else [1, 2, 3])
+    assert all("T" in sample["From"] and sample["From"].endswith("Z") for sample in samples)
+    assert all(pd.Timestamp(sample["To"]) - pd.Timestamp(sample["From"]) == timedelta(seconds=1) for sample in samples)
 
 
 def test_eneffco_naive_timezone(config_eneffco, eneffco_nodes):
@@ -94,18 +143,18 @@ def test_eneffco_naive_timezone(config_eneffco, eneffco_nodes):
     server = EneffcoConnection(eneffco_nodes["node"].url, config_eneffco["user"], config_eneffco["pw"])
 
     res = server.read_series(
-        datetime.now() - timedelta(seconds=10),
-        datetime.now(),
+        START.astimezone(tz.tzlocal()).replace(tzinfo=None),
+        END.astimezone(tz.tzlocal()).replace(tzinfo=None),
         [eneffco_nodes["node"], eneffco_nodes["node2"]],
-        timedelta(seconds=1),
+        timedelta(seconds=60),
     )
 
-    # Ensure timezone naive timestamps have been converted to tz aware
-    assert res.index.tzinfo == tz.tzlocal()
+    # Timezone-naive input retains local interpretation; returned indexes use UTC.
+    assert str(res.index.tz) == "UTC"
 
 
-def test_eneffco_subscribe_multi(config_eneffco, eneffco_nodes):
-    """Test eneffco subscribe_series function; this needs network access"""
+def test_eneffco_subscribe_multi(config_eneffco, eneffco_nodes, fixed_time):
+    """Test eneffco subscribe_series function"""
 
     # Test subscribing nodes with multiple time steps
     server = EneffcoConnection(
@@ -118,9 +167,8 @@ def test_eneffco_subscribe_multi(config_eneffco, eneffco_nodes):
     loop = asyncio.get_event_loop()
 
     try:
-        # changed req_interval from 60 to 10
         server.subscribe_series(
-            handler, req_interval=10, data_interval=2, nodes=[eneffco_nodes["node"], eneffco_nodes["node2"]]
+            handler, req_interval=3600, data_interval=60, nodes=[eneffco_nodes["node"], eneffco_nodes["node2"]]
         )
         loop.run_until_complete(stop_execution(2))
     except KeyboardInterrupt:
@@ -132,19 +180,26 @@ def test_eneffco_subscribe_multi(config_eneffco, eneffco_nodes):
 
 def test_connection_from_node_ids(config_eneffco):
     server = EneffcoConnection.from_ids(
-        ids=["CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"],
+        ids=list(POINT_CODES),
         url=config_eneffco["url"],
         usr=config_eneffco["user"],
         pwd=config_eneffco["pw"],
     )
     res = server.read_series(
-        from_time=datetime.now() - timedelta(seconds=10),
-        to_time=datetime.now(),
-        interval=timedelta(seconds=1),
+        from_time=START,
+        to_time=END,
+        interval=timedelta(seconds=60),
     )
 
     assert isinstance(res, pd.DataFrame)
-    assert set(res.columns) == {"CH1.Elek_U.L1-N", "Pu3.425.ThHy_Q"}
+    assert set(res.columns) == set(POINT_CODES)
+
+
+def test_connection_from_node(config_eneffco, eneffco_nodes):
+    server = EneffcoConnection.from_node(
+        eneffco_nodes["node"], usr=config_eneffco["user"], pwd=config_eneffco["pw"], retry_total=1
+    )
+    assert server._retry_total == 1
 
 
 def test_eneffco_validate_nodes_inheritance(config_eneffco, eneffco_nodes):
@@ -170,3 +225,31 @@ def test_eneffco_validate_nodes_inheritance(config_eneffco, eneffco_nodes):
     assert isinstance(result, set)
     assert len(result) > 0
     assert all(hasattr(node, "eneffco_code") for node in result)
+
+
+def test_parser_accepts_mixed_iso_precision_and_offsets(config_eneffco):
+    server = EneffcoConnection(config_eneffco["url"], config_eneffco["user"], config_eneffco["pw"])
+    samples = [
+        "2024-08-09T22:00:00Z",
+        "2024-08-09T22:00:00.1234567Z",
+        "2024-08-10T00:00:00.1234567+02:00",
+    ]
+    timestamps, values = server._parse_response(
+        [{"From": timestamp, "Value": i} for i, timestamp in enumerate(samples)]
+    )
+    assert str(timestamps.tz) == "UTC"
+    assert timestamps[1] == timestamps[2]
+    assert timestamps[1].nanosecond == 700
+    assert list(values) == [0, 1, 2]
+
+
+@pytest.mark.parametrize("payload", [[], [{"From": FROM_TIME, "Value": None}]])
+def test_empty_series_has_utc_index(config_eneffco, eneffco_nodes, monkeypatch, payload):
+    server = EneffcoConnection(config_eneffco["url"], config_eneffco["user"], config_eneffco["pw"])
+    server.id_from_code(eneffco_nodes["node"].eneffco_code)
+    monkeypatch.setattr(server, "_raw_request", Mock(return_value=Mock(json=Mock(return_value=payload))))
+    data = server.read_series(START, END, nodes=[eneffco_nodes["node"]], interval=60)
+    assert data.empty
+    assert list(data.columns) == [eneffco_nodes["node"].name]
+    assert isinstance(data.index, pd.DatetimeIndex)
+    assert str(data.index.tz) == "UTC"

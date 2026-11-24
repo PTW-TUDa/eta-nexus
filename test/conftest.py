@@ -78,7 +78,7 @@ def config_host_ip():
 @pytest.fixture(scope="session")
 def config_eneffco():
     """Test configuration for Eneffco."""
-    return {"user": "", "pw": "", "url": "", "postman_token": ""}
+    return {"user": "", "pw": "", "url": ""}
 
 
 @pytest.fixture(scope="session")

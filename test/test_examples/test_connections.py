@@ -1,10 +1,8 @@
-import os
-
 import pandas as pd
 import pytest
-import requests_cache
 from pyModbusTCP import client as mbclient
 
+from eta_nexus.connections import EneffcoConnection
 from eta_nexus.connections.emonio_connection import ModbusNodeFactory
 from eta_nexus.nodes import Node
 from eta_nexus.servers import OpcuaServer
@@ -21,13 +19,16 @@ from examples.connections.read_series_wetterdienst import (
     read_series as ex_read_wetterdienst,
 )
 from test.utilities.pyModbusTCP.client import ModbusClient as MockModbusClient
-from test.utilities.requests.eneffco_request import request as request_eneffco
 
 
 @pytest.fixture
 def _local_eneffco_requests(monkeypatch):
-    monkeypatch.setattr(requests_cache.CachedSession, "request", request_eneffco)
-    os.environ["ENEFFCO_API_TOKEN"] = ""
+    monkeypatch.setattr(
+        EneffcoConnection,
+        "read_series",
+        lambda self, *args, **kwargs: pd.DataFrame({node.name: [1.0] for node in self.selected_nodes}),
+    )
+    monkeypatch.delenv("ENEFFCO_API_TOKEN", raising=False)
 
 
 @pytest.fixture
@@ -40,7 +41,6 @@ def local_server():
 @pytest.fixture
 def _mock_client(monkeypatch):
     monkeypatch.setattr(mbclient, "ModbusClient", MockModbusClient)
-    monkeypatch.setattr(requests_cache.CachedSession, "request", request_eneffco)
 
 
 @pytest.mark.usefixtures("_local_eneffco_requests")

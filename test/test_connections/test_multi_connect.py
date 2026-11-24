@@ -1,17 +1,16 @@
 import asyncio
-import os
 
+import pandas as pd
 import pytest
-import requests_cache
 from pyModbusTCP import client as mbclient
 
+from eta_nexus.connections import EneffcoConnection
 from eta_nexus.connections.connection import Connection
 from eta_nexus.nodes import Node
 from eta_nexus.servers import OpcuaServer
 from eta_nexus.subscription_handlers import CsvSubscriptionHandler
 from test.conftest import stop_execution
 from test.utilities.pyModbusTCP.client import ModbusClient as MockModbusClient
-from test.utilities.requests.eneffco_request import request
 
 node = Node(
     "Pu3.425.Mech_n",
@@ -32,8 +31,15 @@ def local_server(config_opcua_port):
 @pytest.fixture(autouse=True)
 def _mock_client(monkeypatch):
     monkeypatch.setattr(mbclient, "ModbusClient", MockModbusClient)
-    monkeypatch.setattr(requests_cache.CachedSession, "request", request)
-    os.environ["ENEFFCO_API_TOKEN"] = ""
+    # This integration checks subscription routing; API behavior is covered by VCR tests.
+    monkeypatch.setattr(
+        EneffcoConnection,
+        "read_series",
+        lambda self, start, end, nodes, **kwargs: pd.DataFrame(
+            {node.name: [1.0] for node in nodes}, index=pd.DatetimeIndex([start])
+        ),
+    )
+    monkeypatch.delenv("ENEFFCO_API_TOKEN", raising=False)
 
 
 def test_multi_connect(config_nodes_file, config_eneffco, temp_dir):
