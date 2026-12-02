@@ -337,7 +337,10 @@ inputs changes:
 - ``.gitlab-ci.yml``
 
 Each supported Python version is built in a separate matrix job, so every Kaniko
-build runs in an isolated job container.
+build runs in an isolated job container. The job is configured with
+``allow_failure: true`` so an image build failure raises a pipeline warning
+instead of blocking ``setup``, ``check``, and ``test``, which can continue using
+the existing registry images.
 
 If an image needs to be rebuilt manually, start the manual ``build-docker-images``
 jobs from the GitLab pipeline UI. This is the preferred fallback for normal
