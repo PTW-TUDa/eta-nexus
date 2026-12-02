@@ -3,6 +3,7 @@ stages:
   - setup
   - check
   - test
+  - package
   - deploy
 
 workflow:
@@ -219,40 +220,51 @@ test3.13_updated_deps:
 
 .deploy:
   stage: deploy
+  interruptible: false
   rules:
     - !reference [.on_version_tag_rule, rules]
 
 
-deploy-local:
+build-release:
   extends: .deploy
+  stage: package
   before_script: [] # Skip poetry sync
-  # Credentials for local repository
-  variables:
-    PASSWORD: '${CI_JOB_TOKEN}'
-    USERNAME: 'gitlab-ci-token'
   script:
+    - test "$CI_COMMIT_TAG" = "v$(poetry version -s)" || { echo "Tag $CI_COMMIT_TAG does not match pyproject.toml version $(poetry version -s)"; exit 1; }
     - rm -rf dist build
-    - poetry config repositories.eta-fabrik $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi
-    - poetry publish --build --username $USERNAME --password $PASSWORD --repository eta-fabrik
-
-# build the sources
-deploy-pypi:
-  extends: .deploy
-  before_script: [] # Skip poetry sync
-  # Credentials for pypi repository
-  variables:
-    PASSWORD: '${PYPI_UPLOAD_TOKEN}'
-    USERNAME: '__token__'
-  needs:
-    - deploy-local
-  script:
-    - rm -rf dist
-    - poetry publish --build --username $USERNAME --password $PASSWORD
+    - poetry check
+    - poetry build
+    - python -m venv /tmp/release-smoke
+    - /tmp/release-smoke/bin/pip install dist/*.whl
+    - /tmp/release-smoke/bin/python -c "import eta_nexus"
   artifacts:
     name: "eta_nexus-build-$CI_COMMIT_REF_NAME-$CI_JOB_STATUS"
     paths:
       - dist/
-      - eta_nexus.egg-info/
+
+# Both registries receive the exact same build artifacts; never rebuild during upload.
+deploy-local:
+  extends: .deploy
+  before_script: [] # Skip poetry sync
+  resource_group: release-gitlab
+  needs:
+    - job: build-release
+      artifacts: true
+  script:
+    - poetry config repositories.eta-fabrik $CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi
+    - poetry publish --username gitlab-ci-token --password "$CI_JOB_TOKEN" --repository eta-fabrik
+
+deploy-pypi:
+  extends: .deploy
+  before_script: [] # Skip poetry sync
+  resource_group: release-pypi
+  needs:
+    - job: build-release
+      artifacts: true
+    - job: deploy-local
+      artifacts: false
+  script:
+    - poetry publish --username __token__ --password "$PYPI_UPLOAD_TOKEN"
 
 build-docker-images:
   # Build dependency images before setup jobs pull ${REGISTRY_IMAGE} after dependency image inputs change.
