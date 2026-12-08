@@ -172,21 +172,6 @@ def test_check_route():
         assert not ForecastsolarConnection.route_valid(invalid_node)
 
 
-@pytest.mark.cache_enabled
-def test_cached_responses(forecast_solar_nodes: dict[str, ForecastsolarNode], caplog: pytest.LogCaptureFixture):
-    # Test connection from node
-    node = forecast_solar_nodes["node"]
-    connection: ForecastsolarConnection = ForecastsolarConnection.from_node(node)
-
-    url, query_params = node.url, node._query_params
-    for i in range(10):
-        response = connection._raw_request("GET", url, params=query_params, headers=connection._headers)
-        if i == 0 and response is None and "429" in caplog.text:
-            pytest.skip("Rate limit reached")
-        elif i != 0:
-            assert response.from_cache is True
-
-
 def pytest_recording_configure(config, vcr):
     """Register the custom matcher using pytest-recording hook."""
     vcr.register_matcher("api_cleaned_uri", custom_matcher)

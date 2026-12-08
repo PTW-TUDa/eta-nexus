@@ -1,3 +1,87 @@
+# Release 0.3.0 (2026-11-25)
+
+This release updates Python support to **3.11–3.13** (dropping Python 3.10) alongside a refreshed
+dependency stack, and brings major reliability fixes across the EnEffCo, Wetterdienst,
+Forecast.Solar, SMARD, and Modbus server connectors.
+
+## Breaking Changes
+
+- Dropped support for Python 3.10 and updated the supported Python range to `>=3.11,<3.14.0`
+  (with CI, Docker images, and docs targeting Python 3.11–3.13). ([!92](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/92)) @J.Stock
+- `WetterdienstPredictionConnection.read_series` changed its default `interval` from `0` to
+  `3600`, and `WetterdienstPredictionNode.issue` / `.station_group` are now actually applied to
+  MOSMIX requests instead of being silently ignored. ([!110](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/110)) @H.Albert
+- Forecast.Solar coordinate representation and generated request URLs now use rounded floats
+  instead of truncated integers. ([!122](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/122)) @Hailu_M
+- EnEffCo time-series indexes consistently use UTC, including empty results. ([!124](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/124)) @Hailu_M
+- Updated `wetterdienst` connector usage for compatibility with the `wetterdienst` v0.98.0+
+  data model. ([!78](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/78)) @H.Albert
+
+## New Features
+
+- Added support for Python 3.13. ([!92](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/92)) @J.Stock
+- Allowed passing the ENTSO-E API token via keyword argument (e.g.
+  `EntsoeConnection.from_node(node, api_token="TOKEN")`), matching `ForecastsolarConnection`.
+  ([!109](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/109)) @N.Finger
+- `ModbusServer` now exposes a `nodes` attribute, and `servers_loader.from_dict()` instantiates
+  and attaches configured Modbus nodes with explicit per-protocol branching (symmetric with OPC UA).
+  ([!98](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/98)) @H.Albert
+- Improved duplicate-node error messages to include the names of conflicting nodes.
+  ([!107](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/107)) @H.Albert
+- Added missing "Example Usage" documentation for Modbus, OPC UA, and Forecast.Solar connections.
+  ([!97](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/97)) @H.Albert
+
+## Bug Fixes
+
+- Restored EnEffCo reads and writes: removed redundant token/Postman requirements, accepted
+  fractional ISO-8601 timestamps, and corrected scalar and historical write payloads.
+  ([!124](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/124)) @Hailu_M
+- Fixed `ZeroDivisionError` and `DwdMosmixRequest` API incompatibility in
+  `WetterdienstPredictionConnection` and corrected `read_series` interval handling.
+  ([!110](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/110)) @H.Albert,
+  ([!112](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/112)) @Hailu_M
+- Fixed `DwdMosmixParameter` import error after `wetterdienst` updates.
+  ([!78](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/78)) @H.Albert
+- Preserved Forecast.Solar latitude/longitude decimal precision and timezone information during
+  boundary insertion.
+  ([!122](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/122)) @Hailu_M,
+  ([!112](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/112)) @Hailu_M
+- Unified environment-variable API token handling in `RESTConnection` subclasses
+  (`ForecastsolarConnection`, `EntsoeConnection`), moving token checking from `ForecastsolarNode`
+  into the connection layer.
+  ([!95](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/95)) @N.Finger
+- Fixed SMARD multi-chunk queries for long timespans and `SmardConnection.read()` returning future
+  `NaN` values when the latest chunk contains unavailable data.
+  ([!84](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/84)) @N.Finger,
+  ([!93](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/93)) @J.Stock
+- Stopped `servers_loader.from_dict()` from silently discarding Modbus node configurations.
+  ([!98](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/98)) @H.Albert
+
+## Internal Changes
+
+- Updated Poetry to 2.4.1, refreshed `poetry.lock` and dev tooling (`mypy`, `ruff`, `pytest`,
+  `codespell`, pre-commit), switched TOML reading to stdlib `tomllib`, and replaced `toml` with
+  `tomli-w`.
+  ([!92](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/92)) @J.Stock,
+  ([!94](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/94)) @Balzer_J
+- Reworked CI pipelines: added a dedicated `image-build` stage with a Python 3.11–3.13 Kaniko
+  matrix, added uncached `*_updated_deps` test jobs, refined `linkcheck-docs` rules, and removed
+  obsolete docs deploy jobs.
+  ([!100](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/100)) @Hailu_M,
+  ([!86](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/86)) @H.Albert,
+  ([!125](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/125)) @Hailu_M,
+  ([!90](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/90)) @Balzer_J
+- Migrated EnEffCo and Forecast.Solar tests to sanitized VCR recordings, added SMARD multi-chunk
+  test coverage, and documented `pytest-recording` in the development guide.
+  ([!124](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/124)) @Hailu_M,
+  ([!122](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/122)) @Hailu_M,
+  ([!84](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/84)) @N.Finger,
+  ([!99](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/99)) @N.Finger
+- Updated `AUTHORS.rst` with missing contributors.
+  ([!102](https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-nexus/-/merge_requests/102)) @J.Stock
+
+---
+
 # Release 0.2.1 (2026-05-08)
 
 Small patch for ETA Nexus to include citation metadata in a release.
