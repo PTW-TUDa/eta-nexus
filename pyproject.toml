@@ -27,7 +27,7 @@ dependencies = [
     "requests >=2.31.0,<3.0.0",
     "pymodbustcp >=0.3.0,<0.4.0",
     "cryptography >=44.0.2,<=49.0.0",
-    "wetterdienst >=0.119.0",
+    "wetterdienst >=0.119.0,<0.133.0",  # 0.133.0 and newer break the Wetterdienst connector tests
     "pint ==0.24.4",
     "requests-cache >=1.2.0,<2.0.0",
     "pyyaml >=6.0.2,<7.0.0",
