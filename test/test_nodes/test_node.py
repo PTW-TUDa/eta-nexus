@@ -129,21 +129,6 @@ fail_nodes = (
             "name": "Serv.SolarForecast",
             "url": "",
             "protocol": "forecast_solar",
-            "api_key": "InvalidKEy",
-            "endpoint": "estimate",
-            "latitude": "0",
-            "longitude": 0,
-            "declination": 0,
-            "azimuth": 0,
-            "kwp": 0.0,
-        },
-        re.escape("'api_key' must be a 16 character long alphanumeric string."),
-    ),
-    (
-        {
-            "name": "Serv.SolarForecast",
-            "url": "",
-            "protocol": "forecast_solar",
             "endpoint": "sun.core",
             "latitude": "0",
             "longitude": 0,
@@ -179,43 +164,13 @@ fail_nodes = (
             "azimuth": 0,
             "kwp": 0.0,
         },
-        "'longitude' must be >= -180: -200",
+        "'longitude' must be >= -180.0: -200.0",
     ),
     (
         {
             "name": "Serv.SolarForecast",
             "url": "",
             "protocol": "forecast_solar",
-            "endpoint": "estimate",
-            "latitude": "0",
-            "longitude": 0,
-            "declination": [0, 1, 2],
-            "azimuth": [0, 1, 2],
-            "kwp": [0.0, 0.1, 0.4],
-        },
-        "Valid API key is needed for multiple planes",
-    ),
-    (
-        {
-            "name": "Serv.SolarForecast",
-            "url": "",
-            "protocol": "forecast_solar",
-            "api_key": "InvalidKEy",
-            "endpoint": "estimate",
-            "latitude": "0",
-            "longitude": 0,
-            "declination": [0, 1, 2],
-            "azimuth": [0, 1, 2],
-            "kwp": [0.0, 0.1, 0.4],
-        },
-        re.escape("'api_key' must be a 16 character long alphanumeric string."),
-    ),
-    (
-        {
-            "name": "Serv.SolarForecast",
-            "url": "",
-            "protocol": "forecast_solar",
-            "api_key": "A1B2C3D4E5F6G7H8",  # Test Key
             "latitude": "0",
             "longitude": 0,
             "declination": [0, 1, 2],
@@ -298,7 +253,7 @@ fail_nodes = (
     (
         {
             "name": "Serv.SmardNode",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 9999,  # Invalid filter ID
             "region": "DE",
@@ -309,7 +264,7 @@ fail_nodes = (
     (
         {
             "name": "Serv.SmardNode",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4068,  # solar
             "region": "INVALID",  # Invalid region
@@ -320,7 +275,7 @@ fail_nodes = (
     (
         {
             "name": "Serv.SmardNode",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4068,  # solar
             "region": "DE",
@@ -331,7 +286,7 @@ fail_nodes = (
     (
         {
             "name": "Serv.SmardNode",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 410,  # total_load (power consumption filter)
             "region": "AT",  # Power consumption not available for AT
@@ -342,7 +297,7 @@ fail_nodes = (
     (
         {
             "name": "Serv.SmardNode",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4359,  # residual_load (power consumption filter)
             "region": "LU",  # Power consumption not available for LU
@@ -660,7 +615,6 @@ nodes = (
             "name": "Serv.SolarForecast",
             "url": "",
             "protocol": "forecast_solar",
-            "api_key": "A1B2C3D4E5F6G7H8",
             "endpoint": "clearsky",
             "latitude": "0",
             "longitude": "0",
@@ -670,9 +624,8 @@ nodes = (
         },
         {
             "name": "Serv.SolarForecast",
-            "url": "https://api.forecast.solar/A1B2C3D4E5F6G7H8/clearsky/watts/0/0/0/0/0.0",
+            "url": "https://api.forecast.solar/clearsky/watts/0.0/0.0/0/0/0.0",
             "protocol": "forecast_solar",
-            "api_key": "A1B2C3D4E5F6G7H8",
             "endpoint": "clearsky",
             "data": "watts",
             "latitude": 0,
@@ -687,7 +640,6 @@ nodes = (
             "name": "Serv.SolarForecast",
             "url": "",
             "protocol": "forecast_solar",
-            "api_key": "A1B2C3D4E5F6G7H8",
             "latitude": 9,
             "longitude": 8,
             "declination": [0, 1, 2],
@@ -696,8 +648,7 @@ nodes = (
         },
         {
             "name": "Serv.SolarForecast",
-            "url": "https://api.forecast.solar/A1B2C3D4E5F6G7H8/estimate/watts/9/8/0/0/0.0/1/1/1.0/2/2/2.0",
-            "api_key": "A1B2C3D4E5F6G7H8",
+            "url": "https://api.forecast.solar/estimate/watts/9.0/8.0/0/0/0.0/1/1/1.0/2/2/2.0",
             "protocol": "forecast_solar",
             "endpoint": "estimate",
             "latitude": 9,
@@ -722,7 +673,7 @@ nodes = (
         },
         {
             "name": "Serv.SolarForecast",
-            "url": "https://api.forecast.solar/estimate/watts/9/8/1/2/3.0",
+            "url": "https://api.forecast.solar/estimate/watts/9.0/8.0/1/2/3.0",
             "protocol": "forecast_solar",
             "endpoint": "estimate",
             "data": "watts",
@@ -738,7 +689,6 @@ nodes = (
             "name": "Serv.SolarForecast",
             "url": "",
             "protocol": "forecast_solar",
-            "api_key": "A1B2C3D4E5F6G7H8",
             "endpoint": "history",
             "latitude": 9,
             "longitude": 8,
@@ -748,8 +698,7 @@ nodes = (
         },
         {
             "name": "Serv.SolarForecast",
-            "url": "https://api.forecast.solar/A1B2C3D4E5F6G7H8/history/watts/9/8/0/0/0.0/1/1/1.0/2/2/2.0",
-            "api_key": "A1B2C3D4E5F6G7H8",
+            "url": "https://api.forecast.solar/history/watts/9.0/8.0/0/0/0.0/1/1/1.0/2/2/2.0",
             "protocol": "forecast_solar",
             "endpoint": "history",
             "data": "watts",
@@ -764,7 +713,7 @@ nodes = (
     (
         {
             "name": "Serv.SmardSolar",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4068,  # solar
             "region": "DE",
@@ -772,7 +721,7 @@ nodes = (
         },
         {
             "name": "Serv.SmardSolar",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4068,
             "region": "DE",
@@ -782,7 +731,7 @@ nodes = (
     (
         {
             "name": "Serv.SmardWind",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4067,  # wind_onshore
             "region": "50Hertz",
@@ -790,7 +739,7 @@ nodes = (
         },
         {
             "name": "Serv.SmardWind",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4067,
             "region": "50Hertz",
@@ -800,7 +749,7 @@ nodes = (
     (
         {
             "name": "Serv.SmardLoad",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 410,  # total_load
             "region": "DE",  # Power consumption available for DE
@@ -808,7 +757,7 @@ nodes = (
         },
         {
             "name": "Serv.SmardLoad",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 410,
             "region": "DE",
@@ -818,7 +767,7 @@ nodes = (
     (
         {
             "name": "Serv.SmardPrice",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4169,  # de_lu market price
             "region": "DE-LU",
@@ -826,7 +775,7 @@ nodes = (
         },
         {
             "name": "Serv.SmardPrice",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 4169,
             "region": "DE-LU",
@@ -836,7 +785,7 @@ nodes = (
     (
         {
             "name": "Serv.SmardForecast",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 125,  # solar_forecast
             "region": "DE",
@@ -845,7 +794,7 @@ nodes = (
         },
         {
             "name": "Serv.SmardForecast",
-            "url": "https://smard.api.proxy.bund.dev/app",
+            "url": "https://smard.de/app",
             "protocol": "smard",
             "filter": 125,
             "region": "DE",

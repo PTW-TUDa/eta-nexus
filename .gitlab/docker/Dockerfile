@@ -3,14 +3,12 @@
 # Run build_and_push_docker to build and push all images
 
 # Pass the python version as a build argument
-ARG PYTHON_VERSION=3.10
-ARG POETRY_VERSION=2.1.1
+ARG PYTHON_VERSION=3.12
 
-FROM python:${PYTHON_VERSION}-slim-bullseye
+# Bullseye LTS ended in August 2026; use Bookworm for supported APT repositories.
+FROM python:${PYTHON_VERSION}-slim-bookworm
 
-# Repass the python version as a build argument
-ARG PYTHON_VERSION=3.10
-ARG POETRY_VERSION=2.1.1
+ARG POETRY_VERSION=2.4.1
 
 # Environment variables
 ENV APP_PATH="/usr/src/app" \

@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 
 import pandas as pd
 from wetterdienst import Settings
+from wetterdienst.metadata.resolution import Resolution
 from wetterdienst.provider.dwd.mosmix.api import DwdMosmixRequest
 from wetterdienst.provider.dwd.observation.api import DwdObservationRequest
 
@@ -27,7 +28,7 @@ from eta_nexus.nodes.wetterdienst_node import (
 WN = TypeVar("WN", bound=WetterdienstNode)
 
 
-class WetterdienstConnection(Generic[WN], Connection[WN], SeriesReadable[WN], ABC):
+class WetterdienstConnection(Connection[WN], SeriesReadable[WN], ABC, Generic[WN]):
     """The WetterdienstConnection class is a connection to the Wetterdienst API for retrieving weather data.
     This class is an abstract base class and should not be used directly. Instead, use the subclasses
     :class:`WetterdienstObservationConnection` and :class:`WetterdienstPredictionConnection`.
@@ -46,9 +47,8 @@ class WetterdienstConnection(Generic[WN], Connection[WN], SeriesReadable[WN], AB
         settings: Settings | None = None,
         **kwargs: Any,
     ) -> None:
-        self.settings = Settings(settings=settings)
+        self.settings = settings or Settings()
         self.settings.ts_skip_empty = True
-        self.settings.ts_si_units = False
         self.settings.ts_humanize = True
         super().__init__("https://opendata.dwd.de/", nodes=nodes)  # dummy url
 
@@ -138,10 +138,11 @@ class WetterdienstObservationConnection(
         def _read_node(node: WetterdienstObservationNode) -> pd.Dataframe:
             # Get the resolution for the node from the interval
             resolution = WetterdienstObservationNode.convert_interval_to_resolution(node.interval)
+
+            parameters = f"{resolution}/{node.find_dataset(resolution)}/{node.parameter}"
             # Create a request object for the node
             request: DwdObservationRequest = DwdObservationRequest(
-                parameter=node.parameter,
-                resolution=resolution,
+                parameters=parameters,
                 start_date=from_time,
                 end_date=to_time,
                 settings=self.settings,
@@ -169,16 +170,18 @@ class WetterdienstPredictionConnection(
         from_time: datetime,
         to_time: datetime,
         nodes: WetterdienstPredictionNode | Nodes[WetterdienstPredictionNode] | None = None,
-        interval: TimeStep = 0,
+        interval: TimeStep = 3600,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Read weather prediction data from the Wetterdienst API for the given nodes.
-        The interval parameter is not used for prediction data, as predictions are always given hourly.
+        MOSMIX predictions are always hourly, so the interval only controls how the requested
+        time window is rounded (it does not resample the data). It defaults to one hour and must
+        be non-zero; a zero interval would raise a ZeroDivisionError during timestamp rounding.
 
         :param from_time: Start time for the data retrieval
         :param to_time: End time for the data retrieval
         :param nodes: Single node or list/set of nodes to read data from
-        :param interval: - Not used for prediction data
+        :param interval: Interval used to round the requested time window. Defaults to 3600 (1 hour).
         :return: Pandas DataFrame containing the data read from the connection
         """
         from_time, to_time, nodes, interval = super()._preprocess_series_context(
@@ -186,12 +189,15 @@ class WetterdienstPredictionConnection(
         )
 
         def _read_node(node: WetterdienstPredictionNode) -> pd.Dataframe:
+            # MOSMIX forecasts have only hourly resolution; mosmix_type (small/large) selects the dataset.
+            parameters = [(Resolution.HOURLY.name.lower(), node.mosmix_type.lower(), node.parameter.lower())]
             request = DwdMosmixRequest(
-                parameter=node.parameter,
-                mosmix_type=node.mosmix_type,
+                parameters=parameters,
                 start_date=from_time,
                 end_date=to_time,
                 settings=self.settings,
+                issue=node.issue,
+                station_group=node.station_group,
             )
             return self.retrieve_stations(node, request)
 

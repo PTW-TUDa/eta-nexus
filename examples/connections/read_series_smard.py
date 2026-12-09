@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 
@@ -12,12 +12,11 @@ def main() -> None:
 
 def read_series() -> pd.DataFrame:
     # --begin_smard_doc_example--
-
     # Construct a node with the necessary information to request data from the SMARD API
     # SMARD provides German electricity market data from Bundesnetzagentur
     node = SmardNode(
         name="Solar_Generation_DE",
-        url="https://smard.api.proxy.bund.dev/app",
+        url="https://smard.de/app",
         protocol="smard",
         filter=4068,  # Solar power generation (can also use string name "solar")
         region="DE",  # Germany
@@ -30,7 +29,7 @@ def read_series() -> pd.DataFrame:
 
     # Define time interval as datetime values
     # SMARD has data from 2015 onwards
-    to_datetime = datetime(2025, 11, 11, 14, 19, 0, tzinfo=timezone.utc)
+    to_datetime = datetime(2025, 11, 11, 14, 19, 0, tzinfo=UTC)
     from_datetime = to_datetime - timedelta(days=2)
 
     # read_series will request data from specified connection and time interval

@@ -96,7 +96,7 @@ class SmardNode(Node, protocol="smard"):
         default="quarterhour", kw_only=True, converter=str, validator=validators.in_(VALID_RESOLUTIONS)
     )
 
-    @filter.validator  # type: ignore[attr-defined]
+    @filter.validator  # type: ignore[attr-defined] # noqa: A003
     def _validate_filter(self, attribute, value: int) -> None:  # type: ignore[no-untyped-def]
         """Validate filter is a known filter ID."""
         if value not in ALL_FILTERS.values():
@@ -152,7 +152,7 @@ class SmardNode(Node, protocol="smard"):
         try:
             return cls(
                 name=name,
-                url=url or "https://smard.api.proxy.bund.dev/app",
+                url=url or "https://smard.de/app",
                 protocol="smard",
                 usr=usr,
                 pwd=pwd,

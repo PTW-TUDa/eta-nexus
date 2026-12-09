@@ -7,6 +7,7 @@ import shutil
 import socket
 
 import pytest
+from requests_cache import CachedSession
 
 
 def get_free_port():
@@ -77,7 +78,7 @@ def config_host_ip():
 @pytest.fixture(scope="session")
 def config_eneffco():
     """Test configuration for Eneffco."""
-    return {"user": "", "pw": "", "url": "", "postman_token": ""}
+    return {"user": "", "pw": "", "url": ""}
 
 
 @pytest.fixture(scope="session")
@@ -167,8 +168,6 @@ def disable_requests_cache_for_vcr(monkeypatch, request):
     # Allow override
     if request.node.get_closest_marker("cache_enabled"):
         return
-
-    from requests_cache import CachedSession
 
     original_init = CachedSession.__init__
 

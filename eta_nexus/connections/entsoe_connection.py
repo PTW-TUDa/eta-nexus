@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import concurrent.futures
 from contextlib import suppress
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from logging import getLogger
 from typing import TYPE_CHECKING
 
@@ -53,11 +53,10 @@ class EntsoeConnection(RESTConnection[EntsoeNode], SeriesReadable[EntsoeNode], p
         nodes: Nodes[EntsoeNode] | None = None,
         retry_total: int = 3,
         retry_backoff_factor: float = 1.0,
+        **kwargs: Any,
     ) -> None:
         url = url.rstrip("/") + "/" + self.API_PATH
-        super().__init__(
-            url, None, None, nodes=nodes, retry_total=retry_total, retry_backoff_factor=retry_backoff_factor
-        )
+        super().__init__(url, nodes=nodes, retry_total=retry_total, retry_backoff_factor=retry_backoff_factor, **kwargs)
 
         if self._api_token is None:
             raise ValueError("ENTSOE_API_TOKEN environment variable is not set.")
@@ -85,7 +84,7 @@ class EntsoeConnection(RESTConnection[EntsoeNode], SeriesReadable[EntsoeNode], p
         :return: ENTSOEConnection object
         """
 
-        return super()._from_node(node)
+        return super()._from_node(node, **kwargs)
 
     def _handle_xml(self, xml_content: bytes) -> dict[str, dict[str, list[pd.Series]]]:
         """Transform XML data from request response into dictionary containing resolutions and time series for the node.
@@ -552,10 +551,10 @@ class _ConnectionConfiguration:
 
         # Round down at from_time and up at to_time to receive all necessary values from entsoe
         # entsoe uses always a full hour
-        rounded_from_time_utc = round_timestamp(from_time.astimezone(timezone.utc), 3600)
-        rounded_to_time_utc = round_timestamp(to_time.astimezone(timezone.utc), 3600)
+        rounded_from_time_utc = round_timestamp(from_time.astimezone(UTC), 3600)
+        rounded_to_time_utc = round_timestamp(to_time.astimezone(UTC), 3600)
 
-        if rounded_to_time_utc < to_time.astimezone(timezone.utc):
+        if rounded_to_time_utc < to_time.astimezone(UTC):
             rounded_to_time_utc += timedelta(hours=1)
 
         params["periodStart"] = rounded_from_time_utc.strftime("%Y%m%d%H%M")  # yyyyMMddHHmm
