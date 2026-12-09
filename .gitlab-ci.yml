@@ -236,7 +236,8 @@ build-release:
     - poetry build
     - python -m venv /tmp/release-smoke
     - /tmp/release-smoke/bin/pip install dist/*.whl
-    - /tmp/release-smoke/bin/python -c "import eta_nexus"
+    # Import from outside the checkout so the installed wheel is tested, not the source tree.
+    - (cd /tmp && /tmp/release-smoke/bin/python -c "import eta_nexus")
   artifacts:
     name: "eta_nexus-build-$CI_COMMIT_REF_NAME-$CI_JOB_STATUS"
     paths:
