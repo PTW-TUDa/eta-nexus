@@ -4340,4 +4340,4 @@ examples = ["onnxruntime"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11, <3.14.0"
-content-hash = "60f6960af3c5108ce053bf2b0dccb18cf7a765be34108ecccf1d5ab7193a2064"
+content-hash = "13eaa1d7e7d715e5b8a3e051b01a65feffc44bf163e3560cf5b97bea38c60e8b"
