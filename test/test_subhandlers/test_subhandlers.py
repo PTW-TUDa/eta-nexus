@@ -97,6 +97,14 @@ class TestDFSubscriptionHandler:
 
         assert (data.to_numpy() == sample_series.to_numpy()[-1]).all()
 
+    def test_reset(self, test_node):
+        handler = DFSubscriptionHandler(write_interval=1)
+        handler.push(test_node, sample_series.values, sample_series.index)
+
+        handler.reset()
+
+        assert handler.data.empty
+
     def test_auto_fillna(self, test_node, test_node2):
         # First test default behavior: nans are filled
         handler = DFSubscriptionHandler(write_interval=0.25)  # Double the write interval to fill gaps with nans
