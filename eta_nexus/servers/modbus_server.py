@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING
 import pandas as pd
 from pyModbusTCP.server import ModbusServer as BaseModbusServer
 
-from eta_nexus import ensure_timezone, url_parse
 from eta_nexus.nodes.modbus_node import ModbusNode, bitarray_to_registers
+from eta_nexus.util.time_utils import ensure_timezone
+from eta_nexus.util.utils import url_parse
 
 if TYPE_CHECKING:
     import types

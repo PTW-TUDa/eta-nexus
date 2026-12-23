@@ -6,7 +6,8 @@ from contextlib import suppress
 from logging import getLogger
 from typing import Any, cast
 
-from eta_nexus.nodes import ModbusNode, OpcuaNode
+from eta_nexus.nodes.modbus_node import ModbusNode
+from eta_nexus.nodes.opcua_node import OpcuaNode
 from eta_nexus.servers import ModbusServer, OpcuaServer
 from eta_nexus.util.io_utils import load_config
 from eta_nexus.util.utils import dict_get_any, url_parse

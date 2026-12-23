@@ -7,6 +7,7 @@ import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
+from importlib import import_module
 from logging import getLogger
 from typing import TYPE_CHECKING, Any, Generic, Protocol, cast, overload, runtime_checkable
 
@@ -20,8 +21,9 @@ from urllib3.util.retry import Retry
 
 from eta_nexus.nodes.node import Node
 from eta_nexus.subscription_handlers.subscription_handler import SubscriptionHandler
-from eta_nexus.util import ensure_timezone, round_timestamp, url_parse
+from eta_nexus.util.time_utils import ensure_timezone, round_timestamp
 from eta_nexus.util.type_annotations import N, N_contra
+from eta_nexus.util.utils import url_parse
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -209,6 +211,24 @@ class Connection(ABC, Generic[N]):
     logger: Logger
 
     _registry: ClassVar[dict[str, type[Connection]]] = {}
+    _lazy_registry: ClassVar[dict[str, tuple[str, str]]] = {
+        "emonio": ("eta_nexus.connections.emonio_connection", "EmonioConnection"),
+        "eneffco": ("eta_nexus.connections.eneffco_connection", "EneffcoConnection"),
+        "entsoe": ("eta_nexus.connections.entsoe_connection", "EntsoeConnection"),
+        "forecast_solar": ("eta_nexus.connections.forecastsolar_connection", "ForecastsolarConnection"),
+        "influx": ("eta_nexus.connections.influx_connection", "InfluxConnection"),
+        "modbus": ("eta_nexus.connections.modbus_connection", "ModbusConnection"),
+        "opcua": ("eta_nexus.connections.opcua_connection", "OpcuaConnection"),
+        "smard": ("eta_nexus.connections.smard_connection", "SmardConnection"),
+        "wetterdienst_observation": (
+            "eta_nexus.connections.wetterdienst_connection",
+            "WetterdienstObservationConnection",
+        ),
+        "wetterdienst_prediction": (
+            "eta_nexus.connections.wetterdienst_connection",
+            "WetterdienstPredictionConnection",
+        ),
+    }
     _PROTOCOL: ClassVar[str] = field(repr=False, eq=False, order=False)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -219,6 +239,22 @@ class Connection(ABC, Generic[N]):
             cls._registry[protocol] = cls
 
         return super().__init_subclass__(**kwargs)
+
+    @classmethod
+    def _resolve_protocol_class(cls, protocol: str) -> type[Connection]:
+        try:
+            return cls._registry[protocol]
+        except KeyError:
+            pass
+
+        try:
+            module_name, class_name = cls._lazy_registry[protocol]
+        except KeyError as error:
+            raise ValueError(f"Specified an unsupported protocol: {protocol}.") from error
+
+        connection_class = getattr(import_module(module_name), class_name)
+        cls._registry[protocol] = connection_class
+        return connection_class
 
     def __init__(
         self, url: str, usr: str | None = None, pwd: str | None = None, *, nodes: Nodes[N] | None = None
@@ -303,7 +339,7 @@ class Connection(ABC, Generic[N]):
                 # set the username and password
                 usr = _node.usr or usr
                 pwd = _node.pwd or pwd
-                connection_cls = cls._registry[_node.protocol]
+                connection_cls = cls._resolve_protocol_class(_node.protocol)
                 connection = cast("Self", connection_cls._from_node(_node, usr=usr, pwd=pwd, **kwargs))
             # Add node to existing connection
             else:

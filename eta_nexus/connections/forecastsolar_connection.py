@@ -32,9 +32,9 @@ import pandas as pd
 from requests_cache import DO_NOT_CACHE, CachedSession
 
 from eta_nexus.connections.connection import Connection, RESTConnection, SeriesReadable, StatusReadable
-from eta_nexus.nodes import ForecastsolarNode
+from eta_nexus.nodes.forecastsolar_node import ForecastsolarNode
 from eta_nexus.timeseries import df_interpolate
-from eta_nexus.util import round_timestamp
+from eta_nexus.util.time_utils import round_timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Callable

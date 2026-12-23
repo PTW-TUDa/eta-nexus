@@ -1,5 +1,5 @@
-from eta_nexus.nodes import OpcuaNode
 from eta_nexus.nodes.node_utils import _dtype_converter
+from eta_nexus.nodes.opcua_node import OpcuaNode
 from eta_nexus.servers import OpcuaServer
 from eta_nexus.util.io_utils import load_config
 from eta_nexus.util.utils import dict_get_any, url_parse

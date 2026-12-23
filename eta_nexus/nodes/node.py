@@ -5,6 +5,7 @@ from __future__ import annotations
 import pathlib
 from abc import abstractmethod
 from collections.abc import Mapping
+from importlib import import_module
 from logging import getLogger
 from typing import TYPE_CHECKING, cast, overload
 
@@ -17,7 +18,7 @@ from attrs import (
 )
 
 from eta_nexus.nodes.node_utils import _dtype_converter, _strip_str
-from eta_nexus.util import dict_get_any, url_parse
+from eta_nexus.util.utils import dict_get_any, url_parse
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -80,6 +81,19 @@ class Node(metaclass=MetaNode):
     )
 
     _registry: ClassVar[dict[str, type[Node]]] = {}
+    _lazy_registry: ClassVar[dict[str, tuple[str, str]]] = {
+        "emonio": ("eta_nexus.nodes.emonio_node", "EmonioNode"),
+        "eneffco": ("eta_nexus.nodes.eneffco_node", "EneffcoNode"),
+        "entsoe": ("eta_nexus.nodes.entsoe_node", "EntsoeNode"),
+        "forecast_solar": ("eta_nexus.nodes.forecastsolar_node", "ForecastsolarNode"),
+        "influx": ("eta_nexus.nodes.influx_node", "InfluxNode"),
+        "local": ("eta_nexus.nodes.local_node", "LocalNode"),
+        "modbus": ("eta_nexus.nodes.modbus_node", "ModbusNode"),
+        "opcua": ("eta_nexus.nodes.opcua_node", "OpcuaNode"),
+        "smard": ("eta_nexus.nodes.smard_node", "SmardNode"),
+        "wetterdienst_observation": ("eta_nexus.nodes.wetterdienst_node", "WetterdienstObservationNode"),
+        "wetterdienst_prediction": ("eta_nexus.nodes.wetterdienst_node", "WetterdienstPredictionNode"),
+    }
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Store subclass definitions to instantiate based on protocol."""
@@ -89,12 +103,25 @@ class Node(metaclass=MetaNode):
 
         return super().__init_subclass__(**kwargs)
 
-    def __new__(cls, name: str, url: str, protocol: str, *args: Any, **kwargs: Any) -> Self:
-        """Create node object of correct subclass corresponding to protocol."""
+    @classmethod
+    def _resolve_protocol_class(cls, protocol: str) -> type[Node]:
         try:
-            subclass = cls._registry[protocol]
+            return cls._registry[protocol]
+        except KeyError:
+            pass
+
+        try:
+            module_name, class_name = cls._lazy_registry[protocol]
         except KeyError as error:
             raise ValueError(f"Specified an unsupported protocol: {protocol}.") from error
+
+        node_class = getattr(import_module(module_name), class_name)
+        cls._registry[protocol] = node_class
+        return node_class
+
+    def __new__(cls, name: str, url: str, protocol: str, *args: Any, **kwargs: Any) -> Self:
+        """Create node object of correct subclass corresponding to protocol."""
+        subclass = cls._resolve_protocol_class(protocol)
 
         # Return the correct subclass for the specified protocol
         return cast("Self", object.__new__(subclass))
@@ -229,8 +256,8 @@ class Node(metaclass=MetaNode):
                 continue
 
             try:
-                node_class = cls._registry[protocol.strip().lower()]
-            except KeyError as e:
+                node_class = cls._resolve_protocol_class(protocol.strip().lower())
+            except ValueError as e:
                 text = f"Specified an unsupported protocol in row {idx + 1}: {protocol}."
                 if fail:
                     raise ValueError(text) from e

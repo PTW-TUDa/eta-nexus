@@ -3,7 +3,7 @@ from datetime import datetime
 import pandas as pd
 
 from eta_nexus.connections import WetterdienstConnection
-from eta_nexus.nodes import WetterdienstNode
+from eta_nexus.nodes import WetterdienstObservationNode
 
 
 def main() -> None:
@@ -14,7 +14,7 @@ def read_series() -> pd.DataFrame:
     # --begin_wetterdienst_doc_example--
     # Construct a node with the necessary information to request data from the Wetterdienst API
     node = (
-        WetterdienstNode(  # type: ignore[abstract]
+        WetterdienstObservationNode(
             "Temperature_Darmstadt",
             "https://opendata.dwd.de",
             "wetterdienst_observation",

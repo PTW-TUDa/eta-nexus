@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 
 from eta_nexus.connections.connection import Connection, StatusReadable, StatusWritable
-from eta_nexus.nodes import Node
+from eta_nexus.nodes.node import Node
 from eta_nexus.nodes.node_utils import name_map_from_node_sequence
 from eta_nexus.util.io_utils import load_config
 

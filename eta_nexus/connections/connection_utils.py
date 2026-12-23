@@ -5,7 +5,7 @@ from datetime import datetime
 from time import sleep
 from typing import TYPE_CHECKING
 
-from eta_nexus.util import ensure_timezone
+from eta_nexus.util.time_utils import ensure_timezone
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -93,8 +93,8 @@ class IntervalChecker:
                     if node in self.node_latest_values
                     else None
                 )
-                if node in self.node_latest_values and _time_since_last_check is not None:
-                    if _time_since_last_check <= float(node.interval):  # type: ignore[arg-type]
+                if node in self.node_latest_values and _time_since_last_check is not None and node.interval is not None:
+                    if _time_since_last_check <= float(node.interval):
                         _changed_within_interval = True
                     else:
                         _changed_within_interval = False

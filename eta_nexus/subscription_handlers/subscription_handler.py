@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import pandas as pd
 from dateutil import tz
 
-from eta_nexus.util import ensure_timezone, round_timestamp
+from eta_nexus.util.time_utils import ensure_timezone, round_timestamp
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
