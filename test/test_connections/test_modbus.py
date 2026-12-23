@@ -336,8 +336,8 @@ class TestConnectionSubscriptions:
 
     def test_subscribe(self, local_nodes, server):
         connection = ModbusConnection.from_node(local_nodes, usr="admin", pwd="0")
-        handler = DFSubscriptionHandler(write_interval=0.1)
-        connection.subscribe(handler, interval=0.1)
+        handler = DFSubscriptionHandler(write_interval=0.05)
+        connection.subscribe(handler, interval=0.05)
 
         loop = asyncio.get_event_loop()
         loop.run_until_complete(self.write_loop(server, local_nodes, self.values))

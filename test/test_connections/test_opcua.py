@@ -1,8 +1,11 @@
 import asyncio
+import contextlib
 import logging
 
 import pandas as pd
 import pytest
+from asyncua import ua
+from asyncua.common.utils import ServiceError
 from asyncua.server.user_managers import UserManager
 
 from eta_nexus.connections import OpcuaConnection
@@ -225,6 +228,31 @@ class TestConnectionOperations:
 
         assert val.iloc[0, 0] == expected
         assert val.columns[0] == local_nodes[index].name
+
+    @pytest.mark.parametrize(("max_nodes", "request_sizes"), [(3, [3]), (2, [3, 2, 1]), (1, [3, 2, 1, 1, 1])])
+    def test_bulk_read_with_operation_limit(
+        self, server: OpcuaServer, connection: OpcuaConnection, local_nodes, max_nodes, request_sizes, monkeypatch
+    ):
+        expected = {local_nodes[index]: value for index, value in self.values}
+        server.write(expected)
+        local_node_ids = {ua.NodeId.from_string(node.opc_id) for node in local_nodes}
+        requests = []
+
+        attribute_service = server._server.aio_obj.iserver.attribute_service
+        read_attributes = attribute_service.read
+
+        def read_with_limit(params):
+            size = len(params.NodesToRead)
+            if any(read_value.NodeId in local_node_ids for read_value in params.NodesToRead):
+                requests.append(size)
+            if size > max_nodes:
+                raise ServiceError(ua.StatusCodes.BadTooManyOperations)
+            return read_attributes(params)
+
+        monkeypatch.setattr(attribute_service, "read", read_with_limit)
+
+        assert connection.read().iloc[0].to_dict() == {node.name: value for node, value in expected.items()}
+        assert requests == request_sizes
 
     def test_read_fail(self, server, connection: OpcuaConnection, local_nodes):
         n = local_nodes[0]
@@ -544,3 +572,85 @@ class TestTypeMismatchDetection:
             loop.run_until_complete(asyncio.sleep(1))
             connection.close_sub()
             assert "Type mismatch for node 'SubTypeMismatchNode'" in caplog.text
+
+
+def test_read_uses_current_opcua_variant_type(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Only typed responses can establish a mismatch with the configured data type."""
+    node = Node(
+        "ChangingTypeNode",
+        "opc.tcp://127.0.0.1:4840",
+        "opcua",
+        opc_id="ns=6;s=.Changing.Type",
+        dtype="str",
+    )
+    connection = OpcuaConnection.from_node(node)
+    variants = iter((ua.Variant(), ua.Variant("ready"), ua.Variant(42), ua.Variant("ready again")))
+
+    class FakeClient:
+        def get_node(self, opc_id: str) -> str:
+            assert opc_id == node.opc_id
+            return opc_id
+
+        def read_attributes(
+            self,
+            opcua_variables: list[str],
+            attr: ua.AttributeIds = ua.AttributeIds.Value,
+        ) -> list[ua.DataValue]:
+            assert opcua_variables == [node.opc_id]
+            assert attr == ua.AttributeIds.Value
+            return [ua.DataValue(next(variants))]
+
+    monkeypatch.setattr(connection, "connection", FakeClient(), raising=False)
+    monkeypatch.setattr(connection, "_connection", contextlib.nullcontext)
+
+    with caplog.at_level(logging.WARNING, logger="eta_nexus.connections.opcua_connection"):
+        assert [connection.read().iloc[0, 0] for _ in range(4)] == ["None", "ready", "42", "ready again"]
+
+    assert len(caplog.messages) == 1
+    assert "Type mismatch for node 'ChangingTypeNode'" in caplog.messages[0]
+    assert "OPC UA server data type is 'Int64'" in caplog.messages[0]
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (RuntimeError("batch read failed"), "batch read failed"),
+        (ua.uaerrors.BadTooManyOperations(), "BadTooManyOperations"),
+    ],
+)
+def test_read_wraps_batch_read_error(monkeypatch: pytest.MonkeyPatch, error: RuntimeError, message: str) -> None:
+    node = Node(
+        "BatchReadFailureNode",
+        "opc.tcp://127.0.0.1:4840",
+        "opcua",
+        opc_id="ns=6;s=.Batch.Read.Failure",
+        dtype="float",
+    )
+    connection = OpcuaConnection.from_node(node)
+
+    class FakeOpcuaVariable:
+        pass
+
+    fake_variable = FakeOpcuaVariable()
+
+    class FakeClient:
+        def get_node(self, opc_id: str) -> FakeOpcuaVariable:
+            assert opc_id == node.opc_id
+            return fake_variable
+
+        def read_attributes(
+            self,
+            opcua_variables: list[FakeOpcuaVariable],
+            attr: ua.AttributeIds = ua.AttributeIds.Value,
+        ) -> list[ua.DataValue]:
+            assert opcua_variables == [fake_variable]
+            assert attr == ua.AttributeIds.Value
+            raise error
+
+    monkeypatch.setattr(connection, "connection", FakeClient(), raising=False)
+    monkeypatch.setattr(connection, "_connection", contextlib.nullcontext)
+
+    with pytest.raises(ConnectionError, match=message):
+        connection.read(node)
