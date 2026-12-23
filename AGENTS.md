@@ -5,7 +5,7 @@ Codex guidance for this repository.
 - Package: `eta-nexus`, a Python library for standardized industrial/API connectivity.
 - Source: `eta_nexus/`; tests: `test/`; docs: `docs/`; examples: `examples/`.
 - Build/deps: Poetry 2.x via `pyproject.toml` and `poetry.lock`.
-- Python: `>=3.10.16,<3.13.0`.
+- Python: `>=3.11,<3.14.0`.
 - Typed package: keep `eta_nexus/py.typed` and public type hints accurate.
 
 ## Architecture
@@ -56,11 +56,14 @@ Codex guidance for this repository.
 
 ## Commands
 
-- Install/update deps: `poetry sync`
+- Install/update deps: `poetry sync`. Run this before tests after switching Python versions, changing dependency files,
+  or when Poetry creates a new virtual environment.
 - Install hooks: `poetry run pre-commit install`
-- Run all tests: `poetry run pytest`
-- Parallel tests: `poetry run pytest -n auto`
-- CI-style parallel tests: `poetry run pytest -n logical --dist loadscope --record-mode=none`
+- Focused quiet tests: `poetry run pytest -q -o log_cli=false --tb=short <paths>`
+- Run all tests quietly: `poetry run pytest -q -o log_cli=false --tb=short`
+- Parallel tests: `poetry run pytest -q -o log_cli=false --tb=short -n auto`
+- CI-equivalent parallel tests:
+  `poetry run pytest -n logical --dist loadscope -o log_cli=0 --disable-warnings --record-mode=none`
 - Coverage: `poetry run pytest --cov`
 - Coverage report: `poetry run coverage report`
 - Coverage HTML: `poetry run coverage html`
@@ -71,6 +74,31 @@ Codex guidance for this repository.
 - Spelling: `poetry run codespell`
 - Package check: `poetry check`
 - Docs build: `cd docs` then `poetry run make html`
+
+## Efficient Agent Workflow
+
+- Start with `rg` or `rg --files`, then read only the functions and line ranges needed for the task.
+- Treat summaries and archive branches as orientation. Do not dump whole archived modules, reports, diffs, or logs when a
+  symbol search and a small `sed` range answer the question.
+- Keep terminal output bounded. Use quiet test modes, short tracebacks, `git diff --stat`, and narrow file lists. Report
+  exit status, failures, and key measurements instead of retaining complete successful output.
+- Reuse context already established in the task. Re-read a file only when its current content must be verified before an
+  edit or may have changed.
+- Scale verification with the changed surface:
+  - docs or examples only: format/lint the changed files and run the affected example or focused smoke test;
+  - one connector or helper: run its focused tests plus lint and type checks;
+  - shared product behavior: run focused tests first, then the relevant broader group;
+  - repository-wide or high-risk product changes: run the full suite.
+- Run the full suite when the change warrants it, CI is being reproduced, or the user explicitly asks for it. Do not run
+  it by default for local-only examples, reports, fixtures, or deleted development harnesses.
+- Run Poetry lock validation only when `pyproject.toml` or `poetry.lock` changed. Do not use
+  `pre-commit run --all-files` merely to validate unrelated files.
+- When a broad test is necessary, default to `-q -o log_cli=false --tb=short`. Re-run only failing tests with verbose
+  logging, network access, or relaxed sandboxing when their failure requires it.
+- For `examples/performance/`, smoke-test the minimal profile and the topology affected by the change. Run every profile
+  only when profile generation, server lifecycle, or cross-tier behavior changed.
+- Before committing, run cheap focused checks once. Let commit hooks validate staged files; avoid repeating equivalent
+  all-repository checks after every logical commit.
 
 ## Workflows
 
@@ -102,10 +130,11 @@ Codex guidance for this repository.
 ## Testing Rules
 
 - Prefer targeted tests before broad runs:
-  - `poetry run pytest test/test_nodes`
-  - `poetry run pytest test/test_connections/test_<protocol>.py`
-  - `poetry run pytest test/test_timeseries`
-- For broad changes, run `poetry run pytest -n logical --dist loadscope --record-mode=none`.
+  - `poetry run pytest -q -o log_cli=false --tb=short test/test_nodes`
+  - `poetry run pytest -q -o log_cli=false --tb=short test/test_connections/test_<protocol>.py`
+  - `poetry run pytest -q -o log_cli=false --tb=short test/test_timeseries`
+- For broad changes, run the CI-equivalent command:
+  `poetry run pytest -n logical --dist loadscope -o log_cli=0 --disable-warnings --record-mode=none`.
 - Use VCR cassettes under `test/test_connections/cassettes/` for API tests.
 - Do not depend on live network unless the test is explicitly marked `live`.
 - Keep tests deterministic with fixed timestamps and `test/resources/` files.

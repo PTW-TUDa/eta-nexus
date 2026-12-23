@@ -77,6 +77,7 @@ class TestServerOperations:
 
         for node in local_nodes:
             server._server.get_node(node.opc_id).get_value()
+        assert server.selected_nodes == set(local_nodes)
 
     def test_create_node_with_missing_dot(self, server: OpcuaServer, local_nodes):
         node = local_nodes[0]
