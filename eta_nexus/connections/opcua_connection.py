@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import concurrent.futures
 import socket
 from concurrent.futures import (
     CancelledError as ConCancelledError,
@@ -12,7 +11,7 @@ from concurrent.futures import (
 from contextlib import contextmanager
 from datetime import datetime, timedelta
 from logging import getLogger
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import asyncua.sync
 import pandas as pd
@@ -47,6 +46,9 @@ if TYPE_CHECKING:
     # TODO: add async import: from asyncua import Node as asyncSyncOpcNode
     # https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-utility/-/issues/270
     from eta_nexus.util.type_annotations import Nodes, Primitive, TimeStep
+
+
+_MAX_READ_BATCH_SIZE = 1000
 
 
 class OpcuaConnection(
@@ -141,44 +143,66 @@ class OpcuaConnection(
         :return: pandas.DataFrame containing current values of the OPC UA-variables.
         :raises ConnectionError: When an error occurs during reading.
         """
-        _nodes = self._validate_nodes(nodes)
-
-        def read_node(node: OpcuaNode) -> dict[str, list]:
-            try:
-                opcua_variable = self.connection.get_node(node.opc_id)
-                value = opcua_variable.read_value()
-                if node.dtype is not None:
-                    # Check for type mismatch between configured dtype and server data type
-                    try:
-                        opcua_variant_type = opcua_variable.read_data_type_as_variant_type()
-                        check_type_mismatch(node.dtype, opcua_variant_type, node.name, self.logger)
-                    except Exception:
-                        # If we can't determine the server type, log at debug level and continue
-                        self.logger.debug(f"Could not determine OPC UA data type for node '{node.name}'")
-
-                    try:
-                        value = node.dtype(value)
-                    except ValueError as e:
-                        raise ConnectionError(
-                            f"Failed to typecast value '{value}' at {node.name} to {node.dtype.__name__}."
-                        ) from e
-            except uaerrors.BadNodeIdUnknown:
-                raise ConnectionError(
-                    f"The node id ({node.opc_id}) refers to a node that does not exist in the server address space "
-                    f"{self.url}. (BadNodeIdUnknown)"
-                ) from None
-            except RuntimeError as e:
-                raise ConnectionError(str(e)) from e
-            else:
-                return {node.name: [value]}
-
+        selected_nodes = tuple(self._validate_nodes(nodes))
         values: dict[str, list] = {}
-        with self._connection(), concurrent.futures.ThreadPoolExecutor() as executor:
-            results = executor.map(read_node, _nodes)
-        for result in results:
-            values.update(result)
+        with self._connection():
+            start = 0
+            batch_size = _MAX_READ_BATCH_SIZE
+            while start < len(selected_nodes):
+                batch = selected_nodes[start : start + batch_size]
+                try:
+                    opcua_variables = [self.connection.get_node(cast("str", node.opc_id)) for node in batch]
+                    data_values = self.connection.read_attributes(opcua_variables, ua.AttributeIds.Value)
+                except uaerrors.BadTooManyOperations as e:
+                    if len(batch) == 1:
+                        raise ConnectionError(str(e)) from e
+                    # Keep the smaller batch size for the remainder of this read.
+                    batch_size = (len(batch) + 1) // 2
+                    continue
+                except uaerrors.BadNodeIdUnknown:
+                    raise ConnectionError(
+                        "One or more node ids refer to nodes that do not exist in the server address space "
+                        f"{self.url}. (BadNodeIdUnknown)"
+                    ) from None
+                except RuntimeError as e:
+                    raise ConnectionError(str(e)) from e
+
+                for node, data_value in zip(batch, data_values, strict=True):
+                    values.update(self._value_from_data_value(node, data_value))
+                start += len(batch)
 
         return pd.DataFrame(values, index=[self._assert_tz_awareness(datetime.now())])
+
+    def _value_from_data_value(self, node: OpcuaNode, data_value: ua.DataValue) -> dict[str, list]:
+        try:
+            data_value.StatusCode.check()
+            variant = data_value.Value
+            if variant is None:
+                raise ConnectionError(f"OPC UA server returned no value for node {node.name}.")
+            value = variant.Value
+            dtype = node.dtype
+            if dtype is not None:
+                if variant.VariantType != ua.VariantType.Null:
+                    try:
+                        check_type_mismatch(dtype, variant.VariantType, node.name, self.logger)
+                    except Exception:
+                        self.logger.debug(f"Could not determine OPC UA data type for node '{node.name}'")
+
+                try:
+                    value = dtype(value)
+                except ValueError as e:
+                    raise ConnectionError(
+                        f"Failed to typecast value '{value}' at {node.name} to {dtype.__name__}."
+                    ) from e
+        except uaerrors.BadNodeIdUnknown:
+            raise ConnectionError(
+                f"The node id ({node.opc_id}) refers to a node that does not exist in the server address space "
+                f"{self.url}. (BadNodeIdUnknown)"
+            ) from None
+        except RuntimeError as e:
+            raise ConnectionError(str(e)) from e
+        else:
+            return {node.name: [value]}
 
     def write(self, values: Mapping[OpcuaNode, Primitive]) -> None:
         """Writes some manually selected values on OPC UA capable controller.
