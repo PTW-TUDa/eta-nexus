@@ -28,7 +28,7 @@ from eta_nexus.connections.connection import (
     StatusReadable,
     StatusWritable,
 )
-from eta_nexus.nodes import InfluxNode
+from eta_nexus.nodes.influx_node import InfluxNode
 from eta_nexus.util._influx_sql import build_latest_select, build_series_select
 
 if TYPE_CHECKING:

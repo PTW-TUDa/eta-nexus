@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING
 
 from eta_nexus.connections.connection import Connection, StatusReadable, StatusSubscribable
 from eta_nexus.connections.modbus_connection import ModbusConnection
-from eta_nexus.nodes import EmonioNode, ModbusNode
+from eta_nexus.nodes.emonio_node import EmonioNode
+from eta_nexus.nodes.modbus_node import ModbusNode
 
 if TYPE_CHECKING:
     from typing import Any

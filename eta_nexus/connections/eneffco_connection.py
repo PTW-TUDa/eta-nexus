@@ -20,7 +20,7 @@ from eta_nexus.connections.connection import (
     StatusSubscribable,
     StatusWritable,
 )
-from eta_nexus.nodes import EneffcoNode
+from eta_nexus.nodes.eneffco_node import EneffcoNode
 from eta_nexus.subscription_handlers import SubscriptionHandler
 
 if TYPE_CHECKING:

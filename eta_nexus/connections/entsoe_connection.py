@@ -17,9 +17,10 @@ from lxml import etree
 from requests_cache import DO_NOT_CACHE, CachedSession
 
 from eta_nexus.connections.connection import RESTConnection, SeriesReadable
-from eta_nexus.nodes import EntsoeNode
+from eta_nexus.nodes.entsoe_node import EntsoeNode
 from eta_nexus.timeseries import df_resample, df_time_slice
-from eta_nexus.util import dict_search, round_timestamp
+from eta_nexus.util.time_utils import round_timestamp
+from eta_nexus.util.utils import dict_search
 
 if TYPE_CHECKING:
     from typing import Any, Final

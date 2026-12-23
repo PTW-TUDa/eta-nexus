@@ -14,8 +14,9 @@ from asyncua import ua  # , Server as asyncServer
 from asyncua.sync import Server, ThreadLoopNotRunning
 from asyncua.ua import uaerrors
 
-from eta_nexus import ensure_timezone, url_parse
-from eta_nexus.nodes import OpcuaNode
+from eta_nexus.nodes.opcua_node import OpcuaNode
+from eta_nexus.util.time_utils import ensure_timezone
+from eta_nexus.util.utils import url_parse
 
 if TYPE_CHECKING:
     import types

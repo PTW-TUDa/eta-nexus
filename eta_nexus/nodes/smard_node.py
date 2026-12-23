@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Final
 
 from attrs import field, validators
 
-from eta_nexus.nodes import Node
+from eta_nexus.nodes.node import Node
 
 if TYPE_CHECKING:
     from typing import Any

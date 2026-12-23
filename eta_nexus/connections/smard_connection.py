@@ -8,7 +8,7 @@ import pandas as pd
 from requests_cache import CachedSession
 
 from eta_nexus.connections.connection import RESTConnection, SeriesReadable, StatusReadable
-from eta_nexus.nodes import SmardNode
+from eta_nexus.nodes.smard_node import SmardNode
 
 if TYPE_CHECKING:
     from typing import Any

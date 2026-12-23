@@ -29,25 +29,24 @@ from asyncua.crypto.security_policies import SecurityPolicyBasic256Sha256
 from asyncua.sync import Client, Subscription, ThreadLoopNotRunning
 from asyncua.ua import SecurityPolicy, uaerrors
 
+from eta_nexus.connections.connection import Connection, StatusReadable, StatusSubscribable, StatusWritable
 from eta_nexus.connections.connection_utils import IntervalChecker, RetryWaiter
-from eta_nexus.nodes import OpcuaNode
-from eta_nexus.subscription_handlers import SubscriptionHandler
-from eta_nexus.util import KeyCertPair, Suppressor, check_type_mismatch
+from eta_nexus.nodes.opcua_node import OpcuaNode
+from eta_nexus.util.io_utils import Suppressor
+from eta_nexus.util.type_utils import check_type_mismatch
 
 if TYPE_CHECKING:
     from collections.abc import Generator, Mapping, Sequence
     from typing import Any
 
-    from eta_nexus.subscription_handlers import SubscriptionHandler
+    from eta_nexus.subscription_handlers.subscription_handler import SubscriptionHandler
+    from eta_nexus.util.auth_utils import KeyCertPair
 
     # Sync import
     # Async import
     # TODO: add async import: from asyncua import Node as asyncSyncOpcNode
     # https://git.ptw.maschinenbau.tu-darmstadt.de/eta-fabrik/public/eta-utility/-/issues/270
     from eta_nexus.util.type_annotations import Nodes, Primitive, TimeStep
-
-
-from eta_nexus.connections.connection import Connection, StatusReadable, StatusSubscribable, StatusWritable
 
 
 class OpcuaConnection(
