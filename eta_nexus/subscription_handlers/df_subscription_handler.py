@@ -37,6 +37,15 @@ class DFSubscriptionHandler(SubscriptionHandler):
         self.keep_data_rows: int = size_limit
         self.auto_fillna: bool = auto_fillna
 
+    def __repr__(self) -> str:
+        """Return data dimensions and configuration without rendering stored values."""
+        with self._data_lock:
+            rows, columns = self._data.shape
+        return (
+            f"{type(self).__name__}(write_interval={self._write_interval!r}, rows={rows}, columns={columns}, "
+            f"size_limit={self.keep_data_rows}, auto_fillna={self.auto_fillna!r})"
+        )
+
     def push(
         self,
         node: Node,

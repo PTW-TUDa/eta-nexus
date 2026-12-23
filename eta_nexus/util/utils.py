@@ -39,6 +39,19 @@ def url_parse(url: str | None, scheme: str = "") -> tuple[ParseResult, str | Non
     return _url, usr, pwd
 
 
+def url_endpoint(url: ParseResult) -> str:
+    """Return the credential-free host and port of a parsed URL for diagnostics."""
+    host = url.hostname or "<unknown>"
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    try:
+        port = url.port
+    except ValueError:
+        # A malformed port must not make diagnostics or error reporting fail.
+        port = None
+    return f"{host}:{port}" if port is not None else host
+
+
 def dict_get_any(dikt: dict[str, Any], *names: str, fail: bool = True, default: Any = None) -> Any:
     """Get any of the specified items from dictionary, if any are available.
 

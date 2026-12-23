@@ -23,7 +23,7 @@ from eta_nexus.nodes.node import Node
 from eta_nexus.subscription_handlers.subscription_handler import SubscriptionHandler
 from eta_nexus.util.time_utils import ensure_timezone, round_timestamp
 from eta_nexus.util.type_annotations import N, N_contra
-from eta_nexus.util.utils import url_parse
+from eta_nexus.util.utils import url_endpoint, url_parse
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -307,6 +307,23 @@ class Connection(ABC, Generic[N]):
 
     def __hash__(self) -> int:
         return hash((self.url_parsed.netloc, self._extra_equality_key()))
+
+    def __str__(self) -> str:
+        """Return a concise diagnostic description of the connection."""
+        fields = [url_endpoint(self.url_parsed)]
+        fields.extend(f"{name}={value}" for name, value in self._representation_fields().items())
+        fields.append(f"nodes={len(self.selected_nodes)}")
+        return f"{type(self).__name__}({', '.join(fields)})"
+
+    def __repr__(self) -> str:
+        """Return a stable representation without credentials or client internals."""
+        fields = [("endpoint", url_endpoint(self.url_parsed)), *self._representation_fields().items()]
+        fields.append(("nodes", len(self.selected_nodes)))
+        return f"{type(self).__name__}({', '.join(f'{name}={value!r}' for name, value in fields)})"
+
+    def _representation_fields(self) -> Mapping[str, Any]:
+        """Return protocol-specific, safe details for object representations."""
+        return {}
 
     def _extra_equality_key(self) -> Any | None:
         """Additional attributes that are relevant for deciding if nodes belong to a connection.
