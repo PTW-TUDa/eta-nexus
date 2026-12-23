@@ -116,6 +116,10 @@ class InfluxConnection(
         """Include the database in equality/hash to distinguish same host different DBs."""
         return getattr(self, "database", None)
 
+    def _representation_fields(self) -> Mapping[str, Any]:
+        """Expose the database because it is part of this connection's identity."""
+        return {"database": self.database}
+
     # ---------- StatusReadable ----------
     def read(self, nodes: InfluxNode | Nodes[InfluxNode] | None = None) -> pd.DataFrame:
         """

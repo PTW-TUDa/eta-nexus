@@ -16,7 +16,7 @@ from asyncua.ua import uaerrors
 
 from eta_nexus.nodes.opcua_node import OpcuaNode
 from eta_nexus.util.time_utils import ensure_timezone
-from eta_nexus.util.utils import url_parse
+from eta_nexus.util.utils import url_endpoint, url_parse
 
 if TYPE_CHECKING:
     import types
@@ -68,6 +68,17 @@ class OpcuaServer:
         self._server.set_security_policy([ua.SecurityPolicyType.NoSecurity])
         self._server.set_server_name("ETA Nexus OPC UA Server")
         self._server.start()
+
+    def __str__(self) -> str:
+        """Return a concise diagnostic description of the server."""
+        return f"{type(self).__name__}({url_endpoint(self.url_parsed)}, active={self.active})"
+
+    def __repr__(self) -> str:
+        """Return a stable representation without the underlying server object."""
+        return (
+            f"{type(self).__name__}(endpoint={url_endpoint(self.url_parsed)!r}, active={self.active!r}, "
+            f"nodes={len(self.nodes or [])})"
+        )
 
     def write(self, values: Mapping[OpcuaNode, Any]) -> None:
         """Write some values directly to the OPC UA server.

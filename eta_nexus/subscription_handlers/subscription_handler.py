@@ -36,6 +36,10 @@ class SubscriptionHandler(ABC):
         #: :py:func:`eta_nexus.util.ensure_timezone`
         self._assert_tz_awareness = ensure_timezone
 
+    def __repr__(self) -> str:
+        """Return a concise representation without handler internals or received values."""
+        return f"{type(self).__name__}(write_interval={self._write_interval!r})"
+
     def _convert_series(self, value: pd.Series | Sequence[Any], timestamp: pd.DatetimeIndex | TimeStep) -> pd.Series:
         """Helper function to convert a value, timestamp pair in which value is a Series or list to a Series with
         datetime index according to the given timestamp(s).

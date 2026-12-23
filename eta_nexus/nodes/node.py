@@ -18,7 +18,7 @@ from attrs import (
 )
 
 from eta_nexus.nodes.node_utils import _dtype_converter, _strip_str
-from eta_nexus.util.utils import dict_get_any, url_parse
+from eta_nexus.util.utils import dict_get_any, url_endpoint, url_parse
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -46,6 +46,13 @@ default_schemes = {
 log = getLogger(__name__)
 
 
+def _repr_url(value: str) -> str:
+    """Render a node URL without credentials, paths, or query parameters."""
+    parsed, _, _ = url_parse(value)
+    scheme = f"{parsed.scheme}://" if parsed.scheme else ""
+    return repr(f"{scheme}{url_endpoint(parsed)}")
+
+
 class MetaNode(type):
     """Metaclass to define all Node classes as frozen attr dataclasses."""
 
@@ -61,7 +68,7 @@ class Node(metaclass=MetaNode):
     #: Name for the node.
     name: str = field(converter=_strip_str, eq=True)
     #: URL of the connection.
-    url: str = field(eq=True, order=True)
+    url: str = field(eq=True, order=True, repr=_repr_url)
     #: Parse result object of the URL (in case more post-processing is required).
     url_parsed: ParseResult = field(init=False, repr=False, eq=False, order=False)
     #: Protocol of the connection.
@@ -151,6 +158,10 @@ class Node(metaclass=MetaNode):
         if extra_key:
             return f"{self.url_parsed.netloc}, {extra_key}"
         return self.url_parsed.netloc
+
+    def __str__(self) -> str:
+        """Return a concise diagnostic description of the node."""
+        return f"{self.protocol}:{self.name} @ {url_endpoint(self.url_parsed)}"
 
     def _extra_equality_key(self) -> Any | None:
         """Additional attributes that are relevant for deciding if nodes belong to a connection.

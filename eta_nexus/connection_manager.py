@@ -158,6 +158,21 @@ class ConnectionManager(AbstractContextManager):
         if self._init_vals is not None:
             self.write(self._init_vals)
 
+    def __str__(self) -> str:
+        """Return a concise diagnostic description of the manager."""
+        name = repr(self.name) if self.name is None else self.name
+        return (
+            f"{type(self).__name__}({name}, connections={len(self._connections)}, "
+            f"nodes={len(self._nodes)}, step={self.steps_counter})"
+        )
+
+    def __repr__(self) -> str:
+        """Return a stable representation without configuration or connection internals."""
+        return (
+            f"{type(self).__name__}(name={self.name!r}, connections={len(self._connections)}, "
+            f"nodes={len(self._nodes)}, step={self.steps_counter})"
+        )
+
     def _init_config_nodes(
         self,
         activate: Mapping[str, Any] | None,

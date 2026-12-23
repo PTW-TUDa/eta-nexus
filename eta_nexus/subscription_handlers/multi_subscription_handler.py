@@ -25,6 +25,10 @@ class MultiSubscriptionHandler(SubscriptionHandler):
 
         self._handlers: list = []
 
+    def __repr__(self) -> str:
+        """Return the number of registered handlers without rendering them."""
+        return f"{type(self).__name__}(write_interval={self._write_interval!r}, handlers={len(self._handlers)})"
+
     def register(self, sub_handler: SubscriptionHandler) -> None:
         """Register a subscription handler.
 

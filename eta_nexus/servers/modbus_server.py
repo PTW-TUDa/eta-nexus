@@ -10,7 +10,7 @@ from pyModbusTCP.server import ModbusServer as BaseModbusServer
 
 from eta_nexus.nodes.modbus_node import ModbusNode, bitarray_to_registers
 from eta_nexus.util.time_utils import ensure_timezone
-from eta_nexus.util.utils import url_parse
+from eta_nexus.util.utils import url_endpoint, url_parse
 
 if TYPE_CHECKING:
     import types
@@ -56,6 +56,17 @@ class ModbusServer:
 
         self._server: BaseModbusServer = BaseModbusServer(self.url_parsed.hostname, self.url_parsed.port, no_block=True)
         self.start()
+
+    def __str__(self) -> str:
+        """Return a concise diagnostic description of the server."""
+        return f"{type(self).__name__}({url_endpoint(self.url_parsed)}, active={self.active})"
+
+    def __repr__(self) -> str:
+        """Return a stable representation without the underlying server object."""
+        return (
+            f"{type(self).__name__}(endpoint={url_endpoint(self.url_parsed)!r}, active={self.active!r}, "
+            f"nodes={len(self.nodes or [])})"
+        )
 
     def write(self, values: Mapping[ModbusNode, Any]) -> None:
         """Write some values directly to the Modbus server. This function supports writing int, float and
