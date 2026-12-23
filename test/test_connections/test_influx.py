@@ -102,6 +102,17 @@ def test_token_falls_back_to_pwd(monkeypatch, two_nodes_same_table):
     assert conn._client.token == "PWD"
 
 
+def test_explicit_database_and_token(monkeypatch):
+    monkeypatch.delenv("INFLUXDB_DB", raising=False)
+    monkeypatch.delenv("INFLUXDB3_AUTH_TOKEN", raising=False)
+
+    conn = influx_mod.InfluxConnection(url="localhost:8086", database="explicit_db", token="TOKEN")
+
+    assert conn.database == "explicit_db"
+    assert conn._client.database == "explicit_db"
+    assert conn._client.token == "TOKEN"
+
+
 # database resolution
 def test_database_from_node_if_not_passed(env_token, two_nodes_same_table):
     n1, n2 = two_nodes_same_table

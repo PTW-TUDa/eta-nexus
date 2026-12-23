@@ -8,6 +8,7 @@
 !*/resources/**/*.json
 !*/resources/**/*.csv
 !*/resources/**/*.xls
+!examples/performance/replays/**/*.json
 *_version.py
 !test/utilities/requests/**/*.json
 

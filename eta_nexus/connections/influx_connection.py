@@ -66,7 +66,8 @@ class InfluxConnection(
             ValueError: if ``database`` or authentication token cannot be resolved.
         """
         # --- PRE-RESOLVE database so base __init__ can use it in _extra_equality_key()
-        db: str | None = kwargs.get("database")
+        db: str | None = kwargs.pop("database", None)
+        explicit_token: str | None = kwargs.pop("token", None)
         if not db:
             nodes = kwargs.get("nodes")
             if nodes:
@@ -85,7 +86,7 @@ class InfluxConnection(
             raise ValueError(f"Database must be provided for {self.url_parsed.netloc}.")
 
         # Resolve token (kwarg > ENV > base pwd fallback)
-        token: str | None = kwargs.get("token") or os.getenv("INFLUXDB3_AUTH_TOKEN") or self.pwd
+        token: str | None = explicit_token or os.getenv("INFLUXDB3_AUTH_TOKEN") or self.pwd
         if not token:
             raise ValueError(
                 "Missing InfluxDB auth token. Pass `token=...`, set INFLUXDB3_AUTH_TOKEN, "

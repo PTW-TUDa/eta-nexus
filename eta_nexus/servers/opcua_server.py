@@ -133,6 +133,7 @@ class OpcuaServer:
             return asyncua.sync._to_sync(parent.tloop, parent.add_object(opc_id, opc_name))
 
         _nodes = self._validate_nodes(nodes)
+        object_cache: dict[str, SyncOpcNode] = {}
 
         for node in _nodes:
             try:
@@ -147,8 +148,13 @@ class OpcuaServer:
                     _opc_name = split_path[i].strip(" .")
                     _opc_path_str = ".".join(split_path[: i + 1])
                     _opc_id = f"ns={node.opc_ns};s={_opc_path_str}"
+                    cache_key = f"{node.opc_ns}:{_opc_path_str}"
 
-                    last_obj = create_object(last_obj, _opc_name, _opc_path_str, _opc_id)
+                    cached_obj = object_cache.get(cache_key)
+                    if cached_obj is None:
+                        cached_obj = create_object(last_obj, _opc_name, _opc_path_str, _opc_id)
+                        object_cache[cache_key] = cached_obj
+                    last_obj = cached_obj
 
                 init_val: Any
                 if not hasattr(node, "dtype"):
@@ -171,7 +177,7 @@ class OpcuaServer:
 
             if not hasattr(self, "selected_nodes"):
                 self.selected_nodes = set()
-            self.selected_nodes.update(_nodes)
+            self.selected_nodes.add(node)
 
     def delete_nodes(self, nodes: Nodes[OpcuaNode]) -> None:
         """Delete the given nodes and their parents (if the parents do not have other children).

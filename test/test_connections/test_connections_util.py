@@ -56,6 +56,16 @@ def test_encode_decode(node: ModbusNode, value, byteorder, bitlength, expected):
         assert decoded_value == value
 
 
+@pytest.mark.parametrize(("value", "expected"), [(False, [0]), (True, [1])])
+def test_encode_bool(node: ModbusNode, value, expected: list[int]):
+    boolean_node = node.evolve(mb_register="coils", mb_bit_length=1, dtype="bool")
+
+    encoded_value = boolean_node.encode_bits(value)
+
+    assert encoded_value == expected
+    assert boolean_node.decode_modbus_value(encoded_value) is value
+
+
 def test_retry_waiter(monkeypatch):
     """Test using Retry Waiter - mocking sleep to avoid real delays"""
     # Mock sleep to avoid waiting real seconds

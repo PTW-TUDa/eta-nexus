@@ -197,6 +197,9 @@ class ModbusNode(Node, protocol="modbus"):
         if self.dtype is not None:
             value = self.dtype(value)
 
+        if self.dtype is bool:
+            return [1 if value else 0]
+
         if self.dtype is str:
             value = bytes(str(value), encoding="utf-8")
 
