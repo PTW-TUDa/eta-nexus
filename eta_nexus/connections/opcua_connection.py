@@ -277,6 +277,7 @@ class OpcuaConnection(
 
                 elif self._connected and not subscribed:
                     try:
+                        self._subbed_nodes = []
                         self._sub = self.connection.create_subscription(interval * 1000, handler)
                         subscribed = True
                     except RuntimeError:
@@ -346,8 +347,12 @@ class OpcuaConnection(
     def close_sub(self) -> None:
         """Close an open subscription."""
         self._subscription_open = False
+        subscription_loop_running = (
+            hasattr(self, "_sub") and self._sub.tloop.is_alive() and self._sub.tloop.loop.is_running()
+        )
         try:
-            self._sub.unsubscribe(self._subbed_nodes)
+            if subscription_loop_running:
+                self._sub.unsubscribe(self._subbed_nodes)
         except AttributeError:
             # Occurs only if subscription did not exist and can be ignored.
             pass
@@ -361,7 +366,8 @@ class OpcuaConnection(
 
         try:
             self._sub_task.cancel()
-            self._sub.delete()
+            if subscription_loop_running:
+                self._sub.delete()
         except (OSError, RuntimeError) as e:
             self.logger.debug(f"Deleting subscription for server {self.url} failed.")
             self.logger.debug(f"Server {self.url} returned error: {e}.")
@@ -453,6 +459,8 @@ class OpcuaConnection(
         """Disconnect from server."""
         self._connected = False
         try:
+            if not self.connection.tloop.is_alive() or not self.connection.tloop.loop.is_running():
+                return
             self.connection.disconnect()
         except (ConCancelledError, ConnectionAbortedError):
             self.logger.debug(f"Connection to {self.url} already closed by server.")

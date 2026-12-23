@@ -112,7 +112,7 @@ class DFSubscriptionHandler(SubscriptionHandler):
         """Reset the internal data and restart collection."""
         with self._data_lock:
             self._data = pd.DataFrame()
-        log.info(f"Subscribed DataFrame {hash(self._data)} was reset successfully.")
+        log.info(f"Subscribed DataFrame {id(self._data)} was reset successfully.")
 
     def _housekeeping(self) -> None:
         """Keep internal data short by only keeping last rows as specified in self.keep_data_rows."""
